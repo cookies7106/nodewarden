@@ -2025,6 +2025,7 @@ export default function App() {
     profileLoading: profileQuery.isFetching && !profile,
     session,
     mobileLayout,
+    mailFetch: authedFetch,
     mobileSidebarToggleKey,
     themePreference,
     importRoute: IMPORT_ROUTE,

@@ -1,12 +1,16 @@
+import MailNotificationSettings from '@/components/MailNotificationSettings';
+import type { AuthedFetch } from '@/lib/api/shared';
 import { useState } from 'preact/hooks';
 import { ChevronLeft, ChevronRight, Clipboard, Plus, RefreshCw, Trash2, UserCheck, UserX } from 'lucide-preact';
 import { copyTextToClipboard } from '@/lib/clipboard';
 import LoadingState from '@/components/LoadingState';
-import type { AdminInvite, AdminUser } from '@/lib/types';
+import type { Profile, AdminInvite, AdminUser } from '@/lib/types';
 import { t } from '@/lib/i18n';
 
 interface AdminPageProps {
+  mailFetch: AuthedFetch;
   currentUserId: string;
+  profile: Profile | null;
   users: AdminUser[];
   invites: AdminInvite[];
   loading: boolean;
@@ -55,6 +59,7 @@ export default function AdminPage(props: AdminPageProps) {
 
   return (
     <div className="stack">
+      {isOwner && props.profile && <MailNotificationSettings fetch={props.mailFetch} profile={props.profile} system />}
       {!!props.error && (
         <div className="local-error">
           <span>{props.error}</span>

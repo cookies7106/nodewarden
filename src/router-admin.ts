@@ -1,3 +1,4 @@
+import { handleMailSettings } from './handlers/mail-notifications';
 import type { Env, User } from './types';
 import {
   handleAdminListUsers,
@@ -20,6 +21,7 @@ import { errorResponse } from './utils/response';
 
 function isKnownAdminPath(path: string): boolean {
   return (
+    path === '/api/admin/mail' ||
     path === '/api/admin/users' ||
     path === '/api/admin/logs' ||
     path === '/api/admin/logs/settings' ||
@@ -48,6 +50,7 @@ export async function handleAdminRoute(
     return errorResponse('Forbidden', 403);
   }
 
+  if (path === '/api/admin/mail') return handleMailSettings(request, env, actorUser, true);
   const fresh = await getUserById(env.DB, actorUser.id);
   if (!fresh || !isActiveAdmin(fresh) || fresh.securityStamp !== actorUser.securityStamp) {
     return errorResponse('Forbidden', 403);

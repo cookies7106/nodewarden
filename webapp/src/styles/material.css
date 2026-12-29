@@ -125,3 +125,9 @@ html, body, #root, #root :is(.app-shell, .auth-page, .topbar, .app-side) {
 @media (max-width: 640px) {
   #root :is(.auth-card, .card, .dialog-card, .list-panel) { border-radius: 16px; }
 }
+
+#root .mail-settings { padding: 24px; }
+#root .mail-settings h3 { margin-top: 0; }
+#root .mail-toggle { display: flex; align-items: center; gap: 8px; margin-bottom: 20px; }
+#root .mail-rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 0 20px; }
+#root .mail-settings small { display: block; color: var(--muted); margin-top: 6px; }

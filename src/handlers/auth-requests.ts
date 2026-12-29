@@ -1,3 +1,4 @@
+import { writeAuditEvent, auditRequestMetadata } from '../services/audit-events';
 import type { AuthRequestRecord, AuthRequestType, Env } from '../types';
 import { StorageService } from '../services/storage';
 import { generateUUID } from '../utils/uuid';
@@ -368,6 +369,11 @@ export async function handleUpdateAuthRequest(request: Request, env: Env, userId
     masterPasswordHash: null,
   });
   if (!updated) return errorResponse('Auth request has already been answered.', 409);
+  await writeAuditEvent(storage, {
+    actorUserId: userId, action: approved ? 'account.auth_request.approved' : 'account.auth_request.denied',
+    category: 'security', level: 'security', targetType: 'user', targetId: userId,
+    metadata: { deviceIdentifier: authRequest.requestDeviceIdentifier, ...auditRequestMetadata(request) },
+  });
   const updatedRequest = await storage.getAuthRequestByIdForUser(id, userId);
   // Match Bitwarden upstream behavior: only approval wakes the originating anonymous
   // client. Denials are not pushed to avoid leaking that a login attempt was rejected.

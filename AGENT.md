@@ -18,6 +18,12 @@
 - 普通用户通过主密码确认后可以删除自己。共用 removeAccount 清理附件、Send 文件、D1 关联记录、配额和验证挑战。历史备份和安全审计按原保留策略管理。
 - 空间显示与输入用 MiB，接口用字节。Material 主题位于 webapp/src/styles/material.css，浅色和深色配色参考 nekocookies.com。
 
+## 邮件通知
+
+- shared/mail-notifications.ts 定义通知类别。账号审计事件经 StorageService 进入 D1 发件队列，响应后异步发送，五分钟 cron 重试。令牌续期不发邮件，已知账户登录失败每 15 分钟合并一次。
+- 超管管理服务开关、发件接口、加密保存的密钥和默认规则，用户可覆盖规则并设置独立通知邮箱，保存设置需主密码确认。邮件正文统一英文，只包含明确允许的事件与请求信息。
+- mail_outbox 和 mail_throttle 是临时运行数据，不导出备份。mail.credential.v1 不导出或导入，恢复或更换 JWT_SECRET 后重新配置。普通规则与用户偏好沿用 config 备份。详细操作见 docs/account-email-notifications.md。
+
 ## 验证
 
 使用 package.json 指定的 Node.js 版本，执行 npm ci、npx tsc --noEmit、npx tsc -p webapp --noEmit、npm run i18n、npm run test:vault-compatibility 和 npm run build。用 npx wrangler deploy --dry-run 验证 Worker 打包。勿提交本地配置或密钥。

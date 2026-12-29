@@ -4,6 +4,7 @@ import { Link, Route, Switch } from 'wouter';
 import { ArrowUpDown, Cloud, FileClock, Globe2, LogOut, Settings as SettingsIcon, Shield, ShieldCheck, ShieldUser } from 'lucide-preact';
 import type { ImportAttachmentFile, ImportResultSummary } from '@/components/ImportPage';
 import LoadingState from '@/components/LoadingState';
+import type { AuthedFetch } from '@/lib/api/shared';
 import type { AdminBackupImportResponse, AdminBackupRunResponse, AdminBackupSettings, RemoteBackupBrowserResponse } from '@/lib/api/backup';
 import type { AuditLogFilters } from '@/lib/api/admin';
 import type { CiphersImportPayload } from '@/lib/api/vault';
@@ -36,6 +37,7 @@ function LegacyBackupRedirect(props: { onNavigate: (path: string) => void }) {
 }
 
 export interface AppMainRoutesProps {
+  mailFetch: AuthedFetch;
   profile: Profile | null;
   profileLoading: boolean;
   session: SessionState | null;
@@ -305,6 +307,7 @@ export default function AppMainRoutes(props: AppMainRoutesProps) {
             )}
             <Suspense fallback={<RouteContentFallback />}>
               <SettingsPage
+                mailFetch={props.mailFetch}
                 profile={props.profile}
                 totpEnabled={props.totpEnabled}
                 yubikeyEnabled={props.yubikeyEnabled}
@@ -479,6 +482,8 @@ export default function AppMainRoutes(props: AppMainRoutesProps) {
           )}
           <Suspense fallback={<RouteContentFallback />}>
             <AdminPage
+              mailFetch={props.mailFetch}
+              profile={props.profile}
               currentUserId={props.profile?.id || ''}
               users={props.users}
               invites={props.invites}

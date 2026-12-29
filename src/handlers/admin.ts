@@ -1,3 +1,4 @@
+import { enqueueAccountMail, MAIL_USER_PREFIX } from '../services/mail-notifications';
 import { Env, User, Invite } from '../types';
 import { firstUserId } from '../services/storage-user-repo';
 import { AuthService } from '../services/auth';
@@ -139,6 +140,10 @@ export async function handleAdminQuota(request: Request, env: Env, actor: User, 
   const key = 'fileQuota.' + id;
   if (limit === null) await env.DB.prepare('DELETE FROM config WHERE key=?').bind(key).run();
   else await storage.setConfigValue(key, String(limit));
+  await writeAuditEvent(storage, {
+    actorUserId: actor.id, action: 'admin.user.quota', category: 'security', level: 'info',
+    targetType: 'user', targetId: id, metadata: { limitBytes: limit, ...auditRequestMetadata(request) },
+  });
   return jsonResponse({ limitBytes: limit });
 }
 
@@ -443,7 +448,7 @@ export async function handleDeleteSelf(request: Request, env: Env, userId: strin
   const body = await readJsonBody(request);
   const error = await requireMasterPasswordHash(env, user, body.masterPasswordHash);
   if (error) return error;
-  return removeAccount(env, storage, user);
+  return removeAccount(env, storage, user, request, user.id);
 }
 
 // DELETE /api/admin/users/:id
@@ -470,12 +475,12 @@ export async function handleAdminDeleteUser(
     return errorResponse('User not found', 404);
   }
 
-  const response = await removeAccount(env, storage, target);
+  const response = await removeAccount(env, storage, target, request, actorUser.id);
   if (response.ok) await writeAuditLog(storage, actorUser.id, 'admin.user.delete', 'user', target.id, {}, request);
   return response;
 }
 
-async function removeAccount(env: Env, storage: StorageService, target: User): Promise<Response> {
+async function removeAccount(env: Env, storage: StorageService, target: User, request: Request, actor: string): Promise<Response> {
   if (target.role !== 'user' || target.id === await firstUserId(env.DB)) {
     return errorResponse('Forbidden', 403);
   }
@@ -500,6 +505,14 @@ async function removeAccount(env: Env, storage: StorageService, target: User): P
 
   if (!await storage.deleteUserById(target.id)) return errorResponse('Account changed', 409);
   AuthService.invalidateUserCache(target.id);
+  try {
+    await enqueueAccountMail(env.DB, {
+      id: crypto.randomUUID(), actorUserId: actor, action: 'user.delete', category: 'security', level: 'security',
+      targetType: 'user', targetId: target.id, createdAt: new Date().toISOString(),
+      metadata: JSON.stringify(auditRequestMetadata(request)),
+    }, target);
+  } catch { console.error('Unable to queue account deletion notification'); }
+  await env.DB.prepare('DELETE FROM config WHERE key=?').bind(MAIL_USER_PREFIX + target.id).run();
 
   return new Response(null, { status: 204 });
 }

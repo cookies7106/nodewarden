@@ -37,6 +37,13 @@ const ALLOWED_METADATA_KEYS = new Set([
   'ip',
   'userAgent',
   'email',
+  'previousEmail',
+  'role',
+  'deviceName',
+  'country',
+  'region',
+  'city',
+  'limitBytes',
   'targetEmail',
   'grantType',
   'webSession',
@@ -117,6 +124,10 @@ export function normalizeAuditLogSettings(value: unknown): AuditLogSettings {
 export function auditRequestMetadata(request: Request): Record<string, unknown> {
   const url = new URL(request.url);
   return {
+    deviceName: request.headers.get('Device-Name'),
+    country: request.cf?.country,
+    region: request.cf?.region,
+    city: request.cf?.city,
     method: request.method,
     path: url.pathname,
     ip: request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || null,

@@ -1,3 +1,4 @@
+import { enqueueAccountMail } from './mail-notifications';
 import { User, Cipher, Folder, Attachment, Device, Invite, AuditLog, Send, TrustedDeviceTokenSummary, RefreshTokenRecord, CustomEquivalentDomain, AccountPasskeyChallenge, AccountPasskeyChallengeScope, AccountPasskeyCredential, AuthRequestRecord } from '../types';
 import { LIMITS } from '../config/limits';
 import { ensurePushInstallationCredentials } from './push-relay';
@@ -167,7 +168,7 @@ const STORAGE_SCHEMA_VERSION_KEY = 'schema.version';
 // Bump this whenever src/services/storage-schema.ts or migrations/0001_init.sql
 // changes. Existing D1 installs only rerun ensureStorageSchema() when this value
 // differs from config.schema.version.
-const STORAGE_SCHEMA_VERSION = '2026-12-30-first-admin';
+const STORAGE_SCHEMA_VERSION = '2026-12-30-account-mail';
 const REQUIRED_SCHEMA_TABLES = ['webauthn_credentials', 'webauthn_challenges', 'auth_requests', 'totp_login_replays'] as const;
 
 // D1-backed storage.
@@ -370,6 +371,8 @@ export class StorageService {
 
   async createAuditLog(log: AuditLog): Promise<void> {
     await createStoredAuditLog(this.db, log);
+    try { await enqueueAccountMail(this.db, log); }
+    catch { console.error('Unable to queue account notification'); }
   }
 
   async listAuditLogs(options: AuditLogListOptions): Promise<{ logs: AuditLog[]; total: number; hasMore: boolean }> {

@@ -1,3 +1,5 @@
+import MailNotificationSettings from '@/components/MailNotificationSettings';
+import type { AuthedFetch } from '@/lib/api/shared';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { Clipboard, KeyRound, RefreshCw, ShieldCheck, ShieldOff, Trash2 } from 'lucide-preact';
 import { copyTextToClipboard } from '@/lib/clipboard';
@@ -7,6 +9,7 @@ import { AVAILABLE_LOCALES, getLocale, setLocale, t, type Locale } from '@/lib/i
 import ConfirmDialog from '@/components/ConfirmDialog';
 
 interface SettingsPageProps {
+  mailFetch: AuthedFetch;
   profile: Profile;
   totpEnabled: boolean;
   yubikeyEnabled: boolean;
@@ -595,6 +598,8 @@ export default function SettingsPage(props: SettingsPageProps) {
               </section>
             </div>
           )}
+
+          {activeSection === 'appearance' && <MailNotificationSettings fetch={props.mailFetch} profile={props.profile} />}
 
           {activeSection === 'session' && (
             <div className="settings-section-stack">
