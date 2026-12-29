@@ -1,3 +1,5 @@
+import { FIRST_USER_SQL } from './storage-user-repo';
+
 // IMPORTANT:
 // This is the runtime D1 schema bootstrap. Keep it in sync with
 // migrations/0001_init.sql. Any new table/column/index must be added to both
@@ -218,18 +220,10 @@ async function executeSchemaStatement(db: D1Database, statement: string): Promis
 }
 
 async function ensureAdminUserExists(db: D1Database): Promise<void> {
-  const admin = await db.prepare("SELECT id FROM users WHERE role = 'admin' LIMIT 1").first<{ id: string }>();
-  if (admin?.id) return;
-
-  const firstUser = await db
-    .prepare('SELECT id FROM users ORDER BY created_at ASC LIMIT 1')
-    .first<{ id: string }>();
-  if (!firstUser?.id) return;
-
-  await db
-    .prepare("UPDATE users SET role = 'admin', updated_at = ? WHERE id = ?")
-    .bind(new Date().toISOString(), firstUser.id)
-    .run();
+  await db.prepare(
+    `UPDATE users SET role='admin', status='active'
+     WHERE id=(${FIRST_USER_SQL}) AND (role!='admin' OR status!='active')`
+  ).run();
 }
 
 export async function ensureStorageSchema(db: D1Database): Promise<void> {

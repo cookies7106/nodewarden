@@ -15,6 +15,7 @@ interface AdminPageProps {
   onCreateInvite: (hours: number) => Promise<void>;
   onDeleteInvalidInvites: () => Promise<void>;
   onDeleteAllInvites: () => Promise<void>;
+  onSetRole: (id: string, email: string, role: 'admin' | 'user') => void;
   onQuota: (id: string, limit: number | null) => Promise<void>;
   onToggleUserStatus: (userId: string, currentStatus: 'active' | 'banned') => Promise<void>;
   onDeleteUser: (userId: string) => Promise<void>;
@@ -24,6 +25,7 @@ interface AdminPageProps {
 export default function AdminPage(props: AdminPageProps) {
   const [inviteHours, setInviteHours] = useState(168);
   const [page, setPage] = useState(1);
+  const isOwner = props.users.some(user => user.id === props.currentUserId && user.isSuperAdmin);
   const pageSize = 20;
   const formatExpiresAt = (x?: string) => (x ? new Date(x).toLocaleString() : t('txt_dash'));
   const totalPages = Math.max(1, Math.ceil(props.invites.length / pageSize));
@@ -86,37 +88,47 @@ export default function AdminPage(props: AdminPageProps) {
                 <tr key={user.id}>
                 <td data-label={t('txt_email')}>
                   {user.email}
-                  <div className="field-help">{t('quota_files')} · {(user.usedBytes ?? 0).toLocaleString()} B</div>
-                  <form key={user.limitBytes ?? 'none'} onSubmit={event => {
+                  <div className="field-help">{t('quota_files')} · {((user.usedBytes ?? 0) / 1048576).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} MiB</div>
+                  <form className="quota-form" key={user.limitBytes ?? 'none'} onSubmit={event => {
                     event.preventDefault();
                     const value = new FormData(event.currentTarget).get('limit');
                     void props.onQuota(user.id, value === '' ? null : Math.round(Number(value) * 1048576));
                   }}>
-                    <label>{t('quota_limit')} (MiB)
-                      <input className="input" style={{ width: '9rem' }} name="limit" type="number" min="0"
-                        max="8589934591" step="any" placeholder={t('quota_none')}
-                        defaultValue={user.limitBytes == null ? '' : String(user.limitBytes / 1048576)} />
-                    </label>
-                    <button className="btn btn-sm">{t('txt_save')}</button>
+                    <fieldset disabled={user.isSuperAdmin && !isOwner}>
+                      <label>{t('quota_limit')} (MiB)
+                        <input className="input" style={{ width: '9rem' }} name="limit" type="number" min="0"
+                          max="8589934591" step="any" placeholder={t('quota_none')}
+                          defaultValue={user.limitBytes == null ? '' : String(user.limitBytes / 1048576)} />
+                      </label>
+                      <button className="btn btn-primary btn-sm">{t('txt_save')}</button>
+                    </fieldset>
                   </form>
                 </td>
                 <td data-label={t('txt_name')}>{user.name || t('txt_dash')}</td>
-                <td data-label={t('txt_role')}>{roleText(user.role)}</td>
+                <td data-label={t('txt_role')}>{user.isSuperAdmin ? t('admin_owner') : roleText(user.role)}</td>
                 <td data-label={t('txt_status')}>{statusText(user.status)}</td>
                 <td data-label={t('txt_actions')}>
                   <div className="actions">
-                    <button
-                      type="button"
-                      className="btn btn-secondary"
-                      disabled={user.id === props.currentUserId || !toggleableStatus}
-                      onClick={() => {
-                        if (!toggleableStatus) return;
-                        void props.onToggleUserStatus(user.id, toggleableStatus);
-                      }}
-                    >
-                      {user.status === 'active' ? <UserX size={14} className="btn-icon" /> : <UserCheck size={14} className="btn-icon" />}
-                      {user.status === 'active' ? t('txt_ban') : t('txt_unban')}
-                    </button>
+                    {isOwner && !user.isSuperAdmin && (
+                      <button type="button" className="btn btn-secondary"
+                        onClick={() => props.onSetRole(user.id, user.email, user.role === 'admin' ? 'user' : 'admin')}>
+                        {t(user.role === 'admin' ? 'admin_revoke' : 'admin_grant')}
+                      </button>
+                    )}
+                    {!user.isSuperAdmin && (isOwner || user.role !== 'admin') && (
+                      <button
+                        type="button"
+                        className="btn btn-secondary"
+                        disabled={user.id === props.currentUserId || !toggleableStatus}
+                        onClick={() => {
+                          if (!toggleableStatus) return;
+                          void props.onToggleUserStatus(user.id, toggleableStatus);
+                        }}
+                      >
+                        {user.status === 'active' ? <UserX size={14} className="btn-icon" /> : <UserCheck size={14} className="btn-icon" />}
+                        {user.status === 'active' ? t('txt_ban') : t('txt_unban')}
+                      </button>
+                    )}
                     {user.role !== 'admin' && (
                       <button type="button" className="btn btn-danger" onClick={() => void props.onDeleteUser(user.id)}>
                         <Trash2 size={14} className="btn-icon" />

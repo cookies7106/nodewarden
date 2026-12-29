@@ -66,6 +66,31 @@ export default function useAdminActions(options: UseAdminActionsOptions) {
         });
       },
 
+      setRole(id: string, email: string, role: 'admin' | 'user') {
+        onSetConfirm({
+          title: t(role === 'admin' ? 'admin_grant' : 'admin_revoke'),
+          message: email + ' · ' + t('txt_enter_master_password_to_continue'),
+          danger: true,
+          requireMasterPassword: true,
+          onConfirm: async password => {
+            onSetConfirm(null);
+            try {
+              const masterPasswordHash = await withMasterPasswordHash(password);
+              const result = await authedFetch('/api/admin/users/' + encodeURIComponent(id) + '/role', {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ masterPasswordHash, role }),
+              });
+              if (!result.ok) throw new Error();
+              await refetchUsers();
+              onNotify('success', t('txt_user_status_updated'));
+            } catch {
+              onNotify('error', t('txt_update_user_status_failed'));
+            }
+          },
+        });
+      },
+
       async toggleUserStatus(userId: string, status: 'active' | 'banned') {
         const nextStatus = status === 'active' ? 'banned' : 'active';
         onSetConfirm({

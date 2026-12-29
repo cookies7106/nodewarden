@@ -1,3 +1,4 @@
+import { invalidateVaultCoreSyncSnapshot } from '@/lib/api/vault-sync';
 import { useMemo } from 'preact/hooks';
 import {
   changeMasterPassword,
@@ -102,6 +103,33 @@ export default function useAccountSecurityActions(options: UseAccountSecurityAct
       }
 
       return ({
+      deleteSelf() {
+        if (!profile || profile.role !== 'user') return;
+        onSetConfirm({
+          title: t('account_delete'),
+          message: t('account_delete_confirm', { email: profile.email }),
+          danger: true,
+          requireMasterPassword: true,
+          onConfirm: async password => {
+            onSetConfirm(null);
+            if (!password) return;
+            try {
+              const derived = await deriveLoginHash(profile.email, password, defaultKdfIterations);
+              const result = await authedFetch('/api/accounts/delete', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ masterPasswordHash: derived.hash }),
+              });
+              if (result.status !== 204) throw new Error();
+              await Promise.allSettled([profile.id, profile.email].map(key => invalidateVaultCoreSyncSnapshot(key)));
+              onLogoutNow();
+            } catch {
+              onNotify('error', t('txt_delete_user_failed'));
+            }
+          },
+        });
+      },
+
       async changeEmail(newEmail: string, currentPassword: string) {
         if (!profile || !currentPassword || !newEmail) return;
         onSetConfirm({

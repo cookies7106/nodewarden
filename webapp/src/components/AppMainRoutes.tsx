@@ -112,6 +112,7 @@ export interface AppMainRoutesProps {
   onBulkDeleteSends: (ids: string[]) => Promise<void>;
   uploadingSendFileName: string;
   sendUploadPercent: number | null;
+  onDeleteSelf: () => void;
   onChangeEmail: (email: string, password: string) => Promise<void>;
   onChangePassword: (currentPassword: string, nextPassword: string, nextPassword2: string) => Promise<void>;
   onSavePasswordHint: (masterPasswordHint: string) => Promise<void>;
@@ -156,6 +157,7 @@ export interface AppMainRoutesProps {
   onRefreshAdmin: () => void;
   onDeleteInvalidInvites: () => Promise<void>;
   onDeleteAllInvites: () => Promise<void>;
+  onSetRole: (id: string, email: string, role: 'admin' | 'user') => void;
   onQuota: (id: string, limit: number | null) => Promise<void>;
   onToggleUserStatus: (userId: string, status: 'active' | 'banned') => Promise<void>;
   onDeleteUser: (userId: string) => Promise<void>;
@@ -181,6 +183,7 @@ export interface AppMainRoutesProps {
 export default function AppMainRoutes(props: AppMainRoutesProps) {
   const importRoutePaths = [props.importRoute, '/tools/import', '/tools/import-export', '/tools/import-data', '/import', '/import-export'] as const;
   const deviceManagementRoutePaths = ['/security/devices', '/settings/security/device-management'] as const;
+  const isOwner = props.users.some(user => user.id === props.profile?.id && user.isSuperAdmin);
   const isAdmin = String(props.profile?.role || '').toLowerCase() === 'admin';
   const importPageContent = (
     <Suspense fallback={<RouteContentFallback />}>
@@ -311,6 +314,7 @@ export default function AppMainRoutes(props: AppMainRoutesProps) {
                 sessionTimeoutAction={props.sessionTimeoutAction}
                 onThemePreferenceChange={props.onThemePreferenceChange}
                 onVerifyMasterPassword={props.onVerifyMasterPassword}
+                onDeleteSelf={props.onDeleteSelf}
                 onChangeEmail={props.onChangeEmail}
                 onChangePassword={props.onChangePassword}
                 onSavePasswordHint={props.onSavePasswordHint}
@@ -380,10 +384,10 @@ export default function AppMainRoutes(props: AppMainRoutesProps) {
               <div className="settings-home-section">
                 <h3>{t('nav_group_system_management')}</h3>
                 <div className="mobile-settings-links">
-                  <Link href="/backup" className="mobile-settings-link">
+                  {isOwner && <Link href="/backup" className="mobile-settings-link">
                     <Cloud size={18} />
                     <span>{t('nav_backup_strategy')}</span>
-                  </Link>
+                  </Link>}
                   <Link href="/admin" className="mobile-settings-link">
                     <ShieldUser size={18} />
                     <span>{t('nav_admin_panel')}</span>
@@ -484,6 +488,7 @@ export default function AppMainRoutes(props: AppMainRoutesProps) {
               onCreateInvite={props.onCreateInvite}
               onDeleteInvalidInvites={props.onDeleteInvalidInvites}
               onDeleteAllInvites={props.onDeleteAllInvites}
+              onSetRole={props.onSetRole}
               onQuota={props.onQuota}
               onToggleUserStatus={props.onToggleUserStatus}
               onDeleteUser={props.onDeleteUser}
@@ -518,7 +523,7 @@ export default function AppMainRoutes(props: AppMainRoutesProps) {
         <LegacyBackupRedirect onNavigate={props.onNavigate} />
       </Route>
       <Route path="/backup">
-        {isAdmin ? (
+        {isOwner ? (
           <div className="stack">
             {props.mobileLayout && (
               <div className="mobile-settings-subhead">

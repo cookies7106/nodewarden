@@ -12,6 +12,12 @@
 - 系统设置的空间统计包含附件和 Send 文件的预留字节。config 中 fileQuota.<用户 ID> 按字节保存。留空不限，0 禁止新增，降低上限保留现有文件。D1 视图和触发器负责统计及拦截超限写入。
 - 修改 D1 结构时同步 migrations/0001_init.sql 和 src/services/storage-schema.ts，更新 storage.ts 的 STORAGE_SCHEMA_VERSION，并检查备份恢复兼容性。
 
+## 账户与界面
+
+- 首个账户按 created_at、rowid 排序识别。超级管理员不可删除、封禁或降级，独享管理员任免和整库备份管理。角色变更要求主密码并撤销目标账户会话。
+- 普通用户通过主密码确认后可以删除自己。共用 removeAccount 清理附件、Send 文件、D1 关联记录、配额和验证挑战。历史备份和安全审计按原保留策略管理。
+- 空间显示与输入用 MiB，接口用字节。Material 主题位于 webapp/src/styles/material.css，浅色和深色配色参考 nekocookies.com。
+
 ## 验证
 
 使用 package.json 指定的 Node.js 版本，执行 npm ci、npx tsc --noEmit、npx tsc -p webapp --noEmit、npm run i18n、npm run test:vault-compatibility 和 npm run build。用 npx wrangler deploy --dry-run 验证 Worker 打包。勿提交本地配置或密钥。

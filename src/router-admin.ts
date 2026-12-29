@@ -5,6 +5,7 @@ import {
   handleAdminListInvites,
   handleAdminDeleteAllInvites,
   handleAdminDeleteInvite,
+  handleAdminRole,
   handleAdminQuota,
   handleAdminSetUserStatus,
   handleAdminDeleteUser,
@@ -13,6 +14,7 @@ import {
   handleAdminUpdateAuditLogSettings,
   handleAdminClearAuditLogs,
 } from './handlers/admin';
+import { firstUserId, getUserById } from './services/storage-user-repo';
 import { handleAdminBackupRoute } from './router-admin-backup';
 import { errorResponse } from './utils/response';
 
@@ -24,7 +26,7 @@ function isKnownAdminPath(path: string): boolean {
     path === '/api/admin/invites' ||
     path.startsWith('/api/admin/backup') ||
     /^\/api\/admin\/invites\/[^/]+$/i.test(path) ||
-    /^\/api\/admin\/users\/[a-f0-9-]+(?:\/(?:status|quota))?$/i.test(path)
+    /^\/api\/admin\/users\/[a-f0-9-]+(?:\/(?:status|quota|role))?$/i.test(path)
   );
 }
 
@@ -44,6 +46,15 @@ export async function handleAdminRoute(
   }
   if (!isActiveAdmin(actorUser)) {
     return errorResponse('Forbidden', 403);
+  }
+
+  const fresh = await getUserById(env.DB, actorUser.id);
+  if (!fresh || !isActiveAdmin(fresh) || fresh.securityStamp !== actorUser.securityStamp) {
+    return errorResponse('Forbidden', 403);
+  }
+  actorUser = fresh;
+  if (path.startsWith('/api/admin/backup') && actorUser.id !== await firstUserId(env.DB)) {
+    return errorResponse('Only the super administrator can manage backups', 403);
   }
 
   if (path === '/api/admin/users' && method === 'GET') {
@@ -79,6 +90,9 @@ export async function handleAdminRoute(
     const inviteCode = decodeURIComponent(adminInviteMatch[1]);
     return handleAdminDeleteInvite(request, env, actorUser, inviteCode);
   }
+
+  const role = path.match(/^\/api\/admin\/users\/([a-f0-9-]+)\/role$/i);
+  if (role && method === 'PUT') return handleAdminRole(request, env, actorUser, role[1]);
 
   const quota = path.match(/^\/api\/admin\/users\/([a-f0-9-]+)\/quota$/i);
   if (quota && method === 'PUT') return handleAdminQuota(request, env, actorUser, quota[1]);

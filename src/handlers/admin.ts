@@ -1,4 +1,5 @@
 import { Env, User, Invite } from '../types';
+import { firstUserId } from '../services/storage-user-repo';
 import { AuthService } from '../services/auth';
 import { StorageService } from '../services/storage';
 import { jsonResponse, errorResponse } from '../utils/response';
@@ -97,6 +98,7 @@ export async function handleAdminListUsers(
 
   const storage = new StorageService(env.DB);
   const users = await storage.getAllUsers();
+  const owner = await firstUserId(env.DB);
   const usage = await env.DB.prepare('SELECT * FROM file_usage')
     .all<{ user_id: string; used_bytes: number; limit_bytes: number | null }>();
   const byUser = new Map(usage.results.map(row => [row.user_id, row]));
@@ -105,6 +107,7 @@ export async function handleAdminListUsers(
     return {
       id: user.id,
       email: user.email,
+      isSuperAdmin: user.id === owner,
       usedBytes: byUser.get(user.id)?.used_bytes ?? 0,
       limitBytes: byUser.get(user.id)?.limit_bytes ?? null,
       name: user.name,
@@ -132,6 +135,7 @@ export async function handleAdminQuota(request: Request, env: Env, actor: User, 
   }
   const storage = new StorageService(env.DB);
   if (!await storage.getUserById(id)) return errorResponse('User not found', 404);
+  if (id !== actor.id && id === await firstUserId(env.DB)) return errorResponse('Forbidden', 403);
   const key = 'fileQuota.' + id;
   if (limit === null) await env.DB.prepare('DELETE FROM config WHERE key=?').bind(key).run();
   else await storage.setConfigValue(key, String(limit));
@@ -389,9 +393,13 @@ export async function handleAdminSetUserStatus(
     return errorResponse('User not found', 404);
   }
 
+  const owner = await firstUserId(env.DB);
+  if (target.id === owner || (target.role === 'admin' && actorUser.id !== owner)) {
+    return errorResponse('Forbidden', 403);
+  }
   target.status = nextStatus;
-  target.updatedAt = new Date().toISOString();
-  await storage.saveUser(target);
+  await env.DB.prepare('UPDATE users SET status=?, updated_at=? WHERE id=?')
+    .bind(nextStatus, new Date().toISOString(), target.id).run();
   if (nextStatus === 'banned') {
     await storage.deleteRefreshTokensByUserId(target.id);
   }
@@ -407,6 +415,35 @@ export async function handleAdminSetUserStatus(
     status: target.status,
     object: 'user',
   });
+}
+
+export async function handleAdminRole(request: Request, env: Env, actor: User, id: string): Promise<Response> {
+  if (!isAdmin(actor) || actor.id === id || actor.id !== await firstUserId(env.DB)) {
+    return errorResponse('Forbidden', 403);
+  }
+  const body = await readJsonBody(request);
+  const passwordError = await requireMasterPasswordHash(env, actor, body.masterPasswordHash);
+  if (passwordError) return passwordError;
+  const role = body.role;
+  if (role !== 'user' && role !== 'admin') return errorResponse('Invalid role', 400);
+  const storage = new StorageService(env.DB);
+  const result = await env.DB.prepare('UPDATE users SET role=?, updated_at=?, security_stamp=? WHERE id=?')
+    .bind(role, new Date().toISOString(), crypto.randomUUID(), id).run();
+  if (!result.meta.changes) return errorResponse('User not found', 404);
+  AuthService.invalidateUserCache(id);
+  await storage.deleteRefreshTokensByUserId(id);
+  await writeAuditLog(storage, actor.id, 'admin.user.role', 'user', id, { role }, request);
+  return jsonResponse({ id, role });
+}
+
+export async function handleDeleteSelf(request: Request, env: Env, userId: string): Promise<Response> {
+  const storage = new StorageService(env.DB);
+  const user = await storage.getUserById(userId);
+  if (!user || user.role !== 'user' || user.status !== 'active') return errorResponse('Forbidden', 403);
+  const body = await readJsonBody(request);
+  const error = await requireMasterPasswordHash(env, user, body.masterPasswordHash);
+  if (error) return error;
+  return removeAccount(env, storage, user);
 }
 
 // DELETE /api/admin/users/:id
@@ -433,6 +470,15 @@ export async function handleAdminDeleteUser(
     return errorResponse('User not found', 404);
   }
 
+  const response = await removeAccount(env, storage, target);
+  if (response.ok) await writeAuditLog(storage, actorUser.id, 'admin.user.delete', 'user', target.id, {}, request);
+  return response;
+}
+
+async function removeAccount(env: Env, storage: StorageService, target: User): Promise<Response> {
+  if (target.role !== 'user' || target.id === await firstUserId(env.DB)) {
+    return errorResponse('Forbidden', 403);
+  }
   // Clean up R2 files before DB cascade deletes the metadata rows.
   // 1. Attachment files (keyed by cipherId/attachmentId)
   const attachmentMap = await storage.getAttachmentsByUserId(target.id);
@@ -445,22 +491,15 @@ export async function handleAdminDeleteUser(
   const sends = await storage.getAllSends(target.id);
   for (const send of sends) {
     if (send.type === 1) { // SendType.File
-      try {
-        const parsed = JSON.parse(send.data) as Record<string, unknown>;
-        const fileId = typeof parsed.id === 'string' ? parsed.id : null;
-        if (fileId) {
-          await deleteBlobObject(env, getSendFileObjectKey(send.id, fileId));
-        }
-      } catch { /* non-file send or bad data, skip */ }
+      const parsed = JSON.parse(send.data) as Record<string, unknown>;
+      if (typeof parsed.id === 'string' && parsed.id) {
+        await deleteBlobObject(env, getSendFileObjectKey(send.id, parsed.id));
+      }
     }
   }
 
-  await storage.deleteRefreshTokensByUserId(target.id);
-  await storage.deleteUserById(target.id);
+  if (!await storage.deleteUserById(target.id)) return errorResponse('Account changed', 409);
   AuthService.invalidateUserCache(target.id);
-  await writeAuditLog(storage, actorUser.id, 'admin.user.delete', 'user', target.id, {
-    targetEmail: target.email,
-  }, request);
 
   return new Response(null, { status: 204 });
 }

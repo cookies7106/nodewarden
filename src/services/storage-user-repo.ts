@@ -69,14 +69,15 @@ export async function getAllUsers(db: D1Database): Promise<User[]> {
   return (res.results || []).map((row) => mapUserRow(row));
 }
 
-export async function saveUser(db: D1Database, safeBind: SafeBind, user: User): Promise<void> {
+export async function saveUser(db: D1Database, safeBind: SafeBind, user: User, creating = false): Promise<void> {
   const email = user.email.toLowerCase();
   const stmt = db.prepare(
     'INSERT INTO users(id, email, name, master_password_hint, master_password_hash, key, private_key, public_key, kdf_type, kdf_iterations, kdf_memory, kdf_parallelism, security_stamp, role, status, verify_devices, totp_secret, totp_recovery_code, yubikey_key1, yubikey_key2, yubikey_key3, yubikey_key4, yubikey_key5, yubikey_nfc, api_key, created_at, updated_at) ' +
-    'VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ' +
+    'SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? ' +
+    'WHERE ? OR EXISTS (SELECT 1 FROM users WHERE id=?) ' +
     'ON CONFLICT(id) DO UPDATE SET ' +
     'email=excluded.email, name=excluded.name, master_password_hint=excluded.master_password_hint, master_password_hash=excluded.master_password_hash, key=excluded.key, private_key=excluded.private_key, public_key=excluded.public_key, ' +
-    'kdf_type=excluded.kdf_type, kdf_iterations=excluded.kdf_iterations, kdf_memory=excluded.kdf_memory, kdf_parallelism=excluded.kdf_parallelism, security_stamp=excluded.security_stamp, role=excluded.role, status=excluded.status, verify_devices=excluded.verify_devices, totp_secret=excluded.totp_secret, totp_recovery_code=excluded.totp_recovery_code, yubikey_key1=excluded.yubikey_key1, yubikey_key2=excluded.yubikey_key2, yubikey_key3=excluded.yubikey_key3, yubikey_key4=excluded.yubikey_key4, yubikey_key5=excluded.yubikey_key5, yubikey_nfc=excluded.yubikey_nfc, api_key=excluded.api_key, updated_at=excluded.updated_at'
+    'kdf_type=excluded.kdf_type, kdf_iterations=excluded.kdf_iterations, kdf_memory=excluded.kdf_memory, kdf_parallelism=excluded.kdf_parallelism, security_stamp=excluded.security_stamp, verify_devices=excluded.verify_devices, totp_secret=excluded.totp_secret, totp_recovery_code=excluded.totp_recovery_code, yubikey_key1=excluded.yubikey_key1, yubikey_key2=excluded.yubikey_key2, yubikey_key3=excluded.yubikey_key3, yubikey_key4=excluded.yubikey_key4, yubikey_key5=excluded.yubikey_key5, yubikey_nfc=excluded.yubikey_nfc, api_key=excluded.api_key, updated_at=excluded.updated_at'
   );
   await safeBind(
     stmt,
@@ -106,12 +107,14 @@ export async function saveUser(db: D1Database, safeBind: SafeBind, user: User): 
     user.yubikeyNfc ? 1 : 0,
     user.apiKey,
     user.createdAt,
-    user.updatedAt
+    user.updatedAt,
+    creating ? 1 : 0,
+    user.id
   ).run();
 }
 
 export async function createUser(db: D1Database, safeBind: SafeBind, user: User): Promise<void> {
-  await saveUser(db, safeBind, user);
+  await saveUser(db, safeBind, user, true);
 }
 
 export async function upgradePasswordVerifier(
@@ -178,7 +181,19 @@ export async function createFirstUser(db: D1Database, safeBind: SafeBind, user: 
   return (result.meta.changes ?? 0) > 0;
 }
 
+export const FIRST_USER_SQL = 'SELECT id FROM users ORDER BY created_at, rowid LIMIT 1';
+
+export async function firstUserId(db: D1Database): Promise<string | null> {
+  return (await db.prepare(FIRST_USER_SQL).first<{ id: string }>())?.id ?? null;
+}
+
 export async function deleteUserById(db: D1Database, id: string): Promise<boolean> {
-  const result = await db.prepare('DELETE FROM users WHERE id = ?').bind(id).run();
+  const [result] = await db.batch([
+    db.prepare(`DELETE FROM users WHERE id=? AND role='user' AND id != (${FIRST_USER_SQL})`).bind(id),
+    db.prepare('DELETE FROM config WHERE key=? AND NOT EXISTS (SELECT 1 FROM users WHERE id=?)')
+      .bind('fileQuota.' + id, id),
+    db.prepare('DELETE FROM webauthn_challenges WHERE user_id=? AND NOT EXISTS (SELECT 1 FROM users WHERE id=?)')
+      .bind(id, id),
+  ]);
   return (result.meta.changes ?? 0) > 0;
 }

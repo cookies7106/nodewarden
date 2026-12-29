@@ -538,6 +538,7 @@ export interface ToastMessage {
 }
 
 export interface AdminUser {
+  isSuperAdmin?: boolean;
   usedBytes?: number;
   limitBytes?: number | null;
   id: string;

@@ -23,6 +23,22 @@ const mac = new Uint8Array(32).fill(2);
 const session: any = { symEncKey: bytesToBase64(enc), symMacKey: bytesToBase64(mac) };
 const encrypt = (value: string) => encryptBw(new TextEncoder().encode(value), enc, mac);
 
+function testDatabase(sqlite: DatabaseSync) {
+  return {
+    batch: (statements: { run(): Promise<unknown> }[]) => Promise.all(statements.map((statement) => statement.run())),
+    prepare(sql: string) {
+      let values: any[] = [];
+      const statement = {
+        bind(...bound: any[]) { values = bound; return statement; },
+        async run() { const result = sqlite.prepare(sql).run(...values); return { success: true, meta: { changes: Number(result.changes) } }; },
+        async all() { return { success: true, results: sqlite.prepare(sql).all(...values) }; },
+        async first() { return sqlite.prepare(sql).get(...values) ?? null; },
+      };
+      return statement;
+    },
+  };
+}
+
 async function fixture(ctx: TestContext) {
   // Execute production SQL in a fresh in-memory SQLite database. Only the D1
   // result wrapper and unrelated audit/notification integrations are substituted.
@@ -39,19 +55,7 @@ async function fixture(ctx: TestContext) {
       created_at TEXT, updated_at TEXT);
     CREATE TABLE devices(user_id TEXT, push_token TEXT);
   `);
-  const db: any = {
-    batch: (statements: { run(): Promise<unknown> }[]) => Promise.all(statements.map((statement) => statement.run())),
-    prepare(sql: string) {
-      let values: any[] = [];
-      const statement = {
-        bind(...bound: any[]) { values = bound; return statement; },
-        async run() { const result = sqlite.prepare(sql).run(...values); return { success: true, meta: { changes: Number(result.changes) } }; },
-        async all() { return { success: true, results: sqlite.prepare(sql).all(...values) }; },
-        async first() { return sqlite.prepare(sql).get(...values) ?? null; },
-      };
-      return statement;
-    },
-  };
+  const db: any = testDatabase(sqlite);
   ctx.mock.method(StorageService.prototype, 'updateRevisionDate', async () => revision);
   ctx.mock.method(StorageService.prototype, 'createAuditLog', async () => {});
   ctx.mock.method(StorageService.prototype, 'getConfigValue', async () => null);
@@ -486,4 +490,71 @@ test('changing email preserves the vault key and derives login credentials with 
     assert.deepEqual(decrypted, key);
     return new Response();
   }, { email, newEmail, currentPassword: password, newPassword: password, currentIterations: 1000, profileKey });
+});
+
+test('only the first user controls roles, and self-deletion clears files and account records', async ctx => {
+  const { ensureStorageSchema } = await import('../src/services/storage-schema');
+  const { AuthService } = await import('../src/services/auth');
+  const sqlite = new DatabaseSync(':memory:');
+  ctx.after(() => sqlite.close());
+  const db: any = testDatabase(sqlite);
+  await ensureStorageSchema(db);
+  const storage = new StorageService(db);
+  const removed: string[] = [];
+  const env: any = { DB: db, ATTACHMENTS: { delete: async (key: string) => removed.push(key) } };
+  ctx.mock.method(AuthService.prototype, 'verifyPassword', async (value: string) => value === 'valid');
+  ctx.mock.method(StorageService.prototype, 'createAuditLog', async () => {});
+  for (const userId of [owner, otherOwner, id]) {
+    await storage.createUser({
+      id: userId, email: userId + '@example.org', role: 'user', status: 'active', key: 'key',
+      masterPasswordHash: 'test', kdfType: 0, kdfIterations: 1000, securityStamp: 'stamp',
+      createdAt: revision, updatedAt: revision,
+    } as any);
+  }
+  await ensureStorageSchema(db);
+  const route = async (actor: string, path: string, method: string, body = {}) => {
+    const user = await storage.getUserById(actor);
+    assert.ok(user);
+    const req = new Request('https://vault.example.test' + path, {
+      method, body: JSON.stringify({ masterPasswordHash: 'valid', ...body }),
+    });
+    const response = await handleAuthenticatedRoute(req, env, actor, user, path, method);
+    assert.ok(response);
+    return response.status;
+  };
+  const admin = '/api/admin/users/';
+  const stale = await storage.getUserById(otherOwner);
+  assert.ok(stale);
+  assert.equal(await route(owner, '/api/accounts/delete', 'POST'), 403);
+  assert.equal(await storage.deleteUserById(owner), false);
+  assert.equal(await route(owner, admin + otherOwner + '/role', 'PUT', { role: 'admin', masterPasswordHash: 'wrong' }), 400);
+  assert.equal(await route(owner, admin + otherOwner + '/role', 'PUT', { role: 'admin' }), 200);
+  assert.equal(await route(otherOwner, admin + id + '/role', 'PUT', { role: 'admin' }), 403);
+  assert.equal(await route(otherOwner, admin + owner, 'DELETE'), 403);
+  assert.equal(await route(otherOwner, admin + owner + '/status', 'PUT', { status: 'banned' }), 403);
+  assert.equal(await route(otherOwner, '/api/accounts/delete', 'POST'), 403);
+  assert.equal(await route(owner, admin + otherOwner + '/role', 'PUT', { role: 'user' }), 200);
+  const victim = await storage.getUserById(otherOwner);
+  assert.ok(victim);
+  assert.equal(victim.role, 'user');
+  sqlite.exec(`
+    INSERT INTO ciphers(id,user_id,type,data,created_at,updated_at) VALUES ('c','${otherOwner}',1,'{}','','');
+    INSERT INTO attachments(id,cipher_id,file_name,size,size_name) VALUES ('a','c','',1,'');
+    INSERT INTO sends(id,user_id,type,name,data,key,created_at,updated_at,deletion_date)
+      VALUES ('s','${otherOwner}',1,'','{"id":"f","size":5}','','','','');
+    INSERT INTO config VALUES ('fileQuota.${otherOwner}','10');
+    INSERT INTO webauthn_challenges(challenge_hash,scope,user_id,expires_at,created_at)
+      VALUES ('challenge','test','${otherOwner}',1,0);
+  `);
+  assert.equal(await route(otherOwner, '/api/accounts/delete', 'POST', { masterPasswordHash: 'wrong' }), 400);
+  assert.deepEqual(removed, []);
+  assert.equal(await route(otherOwner, '/api/accounts/delete', 'POST'), 204);
+  assert.deepEqual(removed, ['c/a', 'sends/s/f']);
+  await storage.saveUser(stale);
+  assert.equal(await storage.getUserById(otherOwner), null);
+  assert.equal(await storage.getConfigValue('fileQuota.' + otherOwner), null);
+  for (const table of ['attachments', 'sends', 'ciphers', 'webauthn_challenges']) {
+    assert.equal(sqlite.prepare('SELECT 1 FROM ' + table).get(), undefined);
+  }
+  assert.equal(await storage.getUserCount(), 2);
 });

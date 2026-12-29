@@ -159,7 +159,7 @@ export default function AppAuthenticatedShell(props: AppAuthenticatedShellProps)
           t('nav_group_system_management'),
           <ShieldUser size={16} />,
           <>
-            {renderSubLink('/backup', props.location === '/backup', t('nav_backup_strategy'))}
+            {props.mainRoutesProps.users.some(user => user.id === props.profile?.id && user.isSuperAdmin) && renderSubLink('/backup', props.location === '/backup', t('nav_backup_strategy'))}
             {renderSubLink('/admin', props.location === '/admin', t('nav_admin_panel'))}
             {renderSubLink('/logs', props.location === '/logs', t('nav_log_center'))}
           </>

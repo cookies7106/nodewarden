@@ -76,6 +76,7 @@ import {
   handleDeleteAttachment,
 } from './handlers/attachments';
 import { handleAuthenticatedDeviceRoute } from './router-devices';
+import { handleDeleteSelf } from './handlers/admin';
 import { handleAdminRoute } from './router-admin';
 import { handleGetDomains, handleUpdateDomains } from './handlers/domains';
 import {
@@ -106,6 +107,10 @@ export async function handleAuthenticatedRoute(
   path: string,
   method: string
 ): Promise<Response | null> {
+  if ((path === '/api/accounts/delete' || path === '/api/accounts/delete-account') &&
+      (method === 'POST' || method === 'DELETE')) {
+    return handleDeleteSelf(request, env, userId);
+  }
   if (method === 'POST' || method === 'PUT' || method === 'DELETE') {
     const blockedAccountPaths = new Set([
       '/api/accounts/set-password',

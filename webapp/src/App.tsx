@@ -1278,7 +1278,7 @@ export default function App() {
   useQuery({
     queryKey: ['admin-backup-settings', vaultCacheKey],
     queryFn: () => backupActions.loadSettings(),
-    enabled: !IS_DEMO_MODE && phase === 'app' && !!session?.accessToken && isAdmin && vaultInitialDecryptDone,
+    enabled: !IS_DEMO_MODE && phase === 'app' && !!session?.accessToken && isAdmin && !!usersQuery.data?.some(user => user.id === profile?.id && user.isSuperAdmin) && vaultInitialDecryptDone,
     staleTime: 30_000,
   });
 
@@ -2089,6 +2089,7 @@ export default function App() {
     onBulkDeleteSends: vaultSendActions.bulkDeleteSends,
     uploadingSendFileName: vaultSendActions.uploadingSendFileName,
     sendUploadPercent: vaultSendActions.sendUploadPercent,
+    onDeleteSelf: accountSecurityActions.deleteSelf,
     onChangeEmail: accountSecurityActions.changeEmail,
     onChangePassword: accountSecurityActions.changePassword,
     onSavePasswordHint: accountSecurityActions.savePasswordHint,
@@ -2142,6 +2143,7 @@ export default function App() {
     onCreateInvite: adminActions.createInvite,
     onDeleteInvalidInvites: adminActions.deleteInvalidInvites,
     onDeleteAllInvites: adminActions.deleteAllInvites,
+    onSetRole: adminActions.setRole,
     onQuota: async (id: string, limitBytes: number | null) => {
       try {
         const response = await authedFetch('/api/admin/users/' + encodeURIComponent(id) + '/quota', {

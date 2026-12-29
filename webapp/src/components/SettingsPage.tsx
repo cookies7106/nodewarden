@@ -16,6 +16,7 @@ interface SettingsPageProps {
   sessionTimeoutAction: 'lock' | 'logout';
   onThemePreferenceChange: (preference: ThemePreference) => void;
   onVerifyMasterPassword: (email: string, password: string) => Promise<void>;
+  onDeleteSelf: () => void;
   onChangeEmail: (email: string, password: string) => Promise<void>;
   onChangePassword: (currentPassword: string, nextPassword: string, nextPassword2: string) => Promise<void>;
   onSavePasswordHint: (masterPasswordHint: string) => Promise<void>;
@@ -780,6 +781,16 @@ export default function SettingsPage(props: SettingsPageProps) {
                 </div>
               </section>
             </div>
+          )}
+
+          {activeSection === 'masterPassword' && props.profile.role === 'user' && (
+            <section className="settings-submodule account-delete">
+              <h3>{t('account_delete')}</h3>
+              <p>{t('account_delete_confirm', { email: props.profile.email })}</p>
+              <button className="btn btn-danger" type="button" onClick={props.onDeleteSelf}>
+                {t('account_delete')}
+              </button>
+            </section>
           )}
 
           {activeSection === 'twoStep' && (

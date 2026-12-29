@@ -1,0 +1,127 @@
+/* Material 3 surfaces and tonal controls, using the nekocookies.com palette. */
+:root {
+  --font-sans: 'DM Sans', 'Noto Sans SC', system-ui, sans-serif;
+  --bg-accent: #f7f7fb;
+  --surface: #fff;
+  --surface-container: #f0eff6;
+  --text: #1b1b1f;
+  --muted: #696a74;
+  --primary: #565992;
+  --on-primary: #fff;
+  --primary-container: #e1e0ff;
+  --on-container: #25264c;
+  --line: #e4e2eb;
+  --danger: #ba1a1a;
+  --elevation: 0 8px 32px #2929400c;
+}
+
+:root[data-theme='dark'] {
+  --bg-accent: #111116;
+  --surface: #1d1c23;
+  --surface-container: #292830;
+  --text: #e6e1e9;
+  --muted: #b8b4bf;
+  --primary: #c3c3ff;
+  --on-primary: #26264b;
+  --primary-container: #414470;
+  --on-container: #e3e1ff;
+  --line: #3c3a44;
+  --danger: #ffb4ab;
+  --elevation: 0 8px 32px #0003;
+}
+
+:root, :root[data-theme='dark'] {
+  --panel: var(--surface);
+  --panel-soft: var(--bg-accent);
+  --panel-muted: var(--surface-container);
+  --panel-subtle: color-mix(in srgb, var(--surface) 70%, var(--bg-accent));
+  --muted-strong: color-mix(in srgb, var(--text) 75%, var(--muted));
+  --text-muted: var(--muted);
+  --line-soft: color-mix(in srgb, var(--line) 75%, transparent);
+  --primary-hover: color-mix(in srgb, var(--primary) 90%, var(--text));
+  --primary-strong: var(--primary-hover);
+  --accent: var(--primary);
+  --accent-soft: var(--primary-container);
+  --shadow-md: var(--elevation);
+  --shadow-lg: var(--elevation);
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-2xl: 28px;
+  accent-color: var(--primary);
+}
+
+html, body, #root, #root :is(.app-shell, .auth-page, .topbar, .app-side) {
+  background: var(--bg-accent);
+  color: var(--text);
+}
+
+#root :is(.brand-wordmark, .standalone-brand-wordmark) { background-color: var(--primary); }
+#root :is(.brand-logo, .standalone-brand-logo) { filter: hue-rotate(24deg) saturate(.5); }
+#root :is(.topbar, .app-side) { box-shadow: none; border-color: var(--line); }
+#root :is(.card, .list-panel, .dialog-card, .auth-card, .backup-detail-panel, .settings-submodule, .mobile-settings-link) {
+  background: var(--surface);
+  border-color: var(--line);
+  border-radius: 20px;
+  box-shadow: var(--elevation);
+}
+#root :is(.auth-card, .dialog-card) { border-radius: 28px; }
+#root .auth-page .standalone-shell { max-width: 520px; }
+#root :is(h1, h2, h3, .standalone-title, .mobile-page-title) { font-weight: 600; color: var(--text); }
+#root :is(.side-link, .side-group-trigger, .side-sub-link, .tree-btn, .settings-category-tab, .btn) {
+  border-radius: 999px;
+  font-weight: 600;
+  box-shadow: none;
+}
+#root :is(.side-link, .side-group-trigger, .side-sub-link, .tree-btn, .settings-category-tab):hover {
+  background: var(--surface-container);
+  color: var(--text);
+}
+#root :is(.side-link, .side-group-trigger, .side-sub-link, .tree-btn, .settings-category-tab, .list-item, .sort-menu-item, .backup-destination-item).active {
+  background: var(--primary-container);
+  border-color: transparent;
+  color: var(--on-container);
+  box-shadow: none;
+}
+#root .list-item.active :is(.list-title, .list-sub) { color: var(--on-container); }
+#root .settings-category-tab.active::after, #root .list-item.active::before { display: none; }
+#root .btn-primary { background: var(--primary); color: var(--on-primary); border-color: transparent; }
+#root .btn-primary:hover:not(:disabled) { background: var(--primary-hover); box-shadow: var(--elevation); }
+#root .btn-primary::before { display: none; }
+#root .btn-secondary { background: var(--surface-container); color: var(--primary); border-color: transparent; }
+#root .btn-secondary:hover:not(:disabled) { background: var(--primary-container); color: var(--on-container); }
+#root .btn-danger { color: var(--danger); background: color-mix(in srgb, var(--danger) 8%, var(--surface)); }
+#root .btn-danger:hover:not(:disabled) { background: color-mix(in srgb, var(--danger) 16%, var(--surface)); }
+#root :is(.input, .search-input) {
+  border-radius: 12px;
+  background: var(--surface);
+  border-color: color-mix(in srgb, var(--muted) 48%, var(--line));
+  color: var(--text);
+  box-shadow: none;
+}
+#root :is(.input, .search-input):focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+#root :is(button, a):focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+#root .auth-link-btn { color: var(--primary); }
+#root .table th { background: var(--surface-container); color: var(--muted-strong); }
+#root .table .actions { flex-wrap: wrap; }
+#root .quota-form fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  border: 0;
+  padding: 8px 0 0;
+  margin: 0;
+  min-width: 0;
+}
+#root .quota-form label { display: grid; gap: 4px; color: var(--muted); font-size: 13px; }
+#root .quota-form .input { height: 38px; max-width: 100%; }
+#root .account-delete { margin-top: 16px; padding: 20px; border: 1px solid color-mix(in srgb, var(--danger) 28%, var(--line)); }
+#root .account-delete p { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  #root :is(.auth-card, .card, .dialog-card, .list-panel) { border-radius: 16px; }
+}
