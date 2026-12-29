@@ -22,7 +22,7 @@ export async function saveMailConfig(db: D1Database, key: string, value: unknown
 }
 export async function mailSettings(db: D1Database): Promise<MailSystemSettings> {
   const value = await read<Partial<MailSystemSettings>>(db, MAIL_SETTINGS_KEY, {});
-  return { enabled: value.enabled === true, endpoint: value.endpoint || 'https://mail.nekocookies.com/api/integration/notifications/send', defaults: { ...DEFAULT_MAIL_RULES, ...value.defaults } };
+  return { enabled: value.enabled === true, endpoint: value.endpoint || '', defaults: { ...DEFAULT_MAIL_RULES, ...value.defaults } };
 }
 export async function mailPreferences(db: D1Database, id: string): Promise<MailPreferences> {
   return read(db, MAIL_USER_PREFIX + id, { email: '', rules: {} });

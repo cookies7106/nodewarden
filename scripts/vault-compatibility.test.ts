@@ -651,3 +651,23 @@ test('mail configuration requires the super administrator and user changes requi
   assert.equal(system.status, 200);
   assert.doesNotMatch(await system.text(), /private-test-service-key|masterPasswordHash/);
 });
+
+test('mail endpoint has no deployment-specific default and disabled settings can be saved before setup', async ctx => {
+  const f = await notificationFixture(ctx);
+  const { mailSettings, MAIL_SETTINGS_KEY } = await import('../src/services/mail-notifications');
+  const { handleMailSettings } = await import('../src/handlers/mail-notifications');
+  const { DEFAULT_MAIL_RULES } = await import('../shared/mail-notifications');
+  const { AuthService } = await import('../src/services/auth');
+  await f.db.prepare('DELETE FROM config WHERE key=?').bind(MAIL_SETTINGS_KEY).run();
+  const settings = await mailSettings(f.db);
+  assert.equal(settings.endpoint, '');
+  assert.equal(settings.enabled, false);
+  ctx.mock.method(AuthService.prototype, 'verifyPassword', async value => value === 'valid');
+  const user = await f.storage.getUserById(owner);
+  assert.ok(user);
+  const request = (enabled: boolean) => new Request('https://vault.example.org/api/admin/mail', {
+    method: 'PUT', body: JSON.stringify({ enabled, endpoint: '', defaults: DEFAULT_MAIL_RULES, masterPasswordHash: 'valid' }),
+  });
+  assert.equal((await handleMailSettings(request(false), f.env, user, true)).status, 200);
+  assert.equal((await handleMailSettings(request(true), f.env, user, true)).status, 400);
+});

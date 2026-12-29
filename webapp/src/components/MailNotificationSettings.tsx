@@ -70,7 +70,7 @@ export default function MailNotificationSettings(props: { fetch: AuthedFetch; pr
     }}>
       {props.system ? <>
         <label className="mail-toggle"><input type="checkbox" checked={enabled} onChange={e => setEnabled(e.currentTarget.checked)} /> {words.enabled}</label>
-        <label className="field"><span>{words.endpoint}</span><input className="input" type="url" required value={endpoint} onInput={e => setEndpoint(e.currentTarget.value)} /></label>
+        <label className="field"><span>{words.endpoint}</span><input className="input" type="url" required={enabled} placeholder="https://mail.example.com/api/integration/notifications/send" value={endpoint} onInput={e => setEndpoint(e.currentTarget.value)} /></label>
         <label className="field"><span>{words.token}</span><input className="input" type="password" autoComplete="new-password" value={token} minLength={32} maxLength={4096} onInput={e => setToken(e.currentTarget.value)} />
           <small>{tokenConfigured && words.configured + '. '}{words.tokenHelp}</small>
         </label>

@@ -25,7 +25,7 @@ export async function handleMailSettings(request: Request, env: Env, actor: User
   }
   try {
     if (system) {
-      if (typeof body.enabled !== 'boolean' || typeof body.endpoint !== 'string' || !validMailEndpoint(body.endpoint)) throw new Error('Invalid mail endpoint');
+      if (typeof body.enabled !== 'boolean' || typeof body.endpoint !== 'string' || ((body.enabled || body.endpoint) && !validMailEndpoint(body.endpoint))) throw new Error('Invalid mail endpoint');
       validateMailRules(body.defaults, false);
       if (body.token !== undefined && (typeof body.token !== 'string' || body.token.length < 32 || body.token.length > 4096)) throw new Error('Service key must contain at least 32 characters');
       if (body.token) await setMailSecret(env, body.token);

@@ -1,4 +1,4 @@
-/* Material 3 surfaces and tonal controls, using the nekocookies.com palette. */
+/* Material 3 surfaces and tonal controls, with configurable light and dark palettes. */
 :root {
   --font-sans: 'DM Sans', 'Noto Sans SC', system-ui, sans-serif;
   --bg-accent: #f7f7fb;
