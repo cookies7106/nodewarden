@@ -782,7 +782,6 @@ export async function handleChangePassword(request: Request, env: Env, userId: s
   }
   user.securityStamp = generateUUID();
   user.updatedAt = new Date().toISOString();
-  const previousEmail = user.email;
   if (nextEmail) user.email = nextEmail;
   try {
     await storage.saveUser(user);
@@ -801,7 +800,7 @@ export async function handleChangePassword(request: Request, env: Env, userId: s
     targetId: user.id,
     category: 'security',
     level: 'security',
-    metadata: { email: user.email, previousEmail, ...auditRequestMetadata(request) },
+    metadata: { email: user.email, ...auditRequestMetadata(request) },
   });
 
   return new Response(null, { status: 200 });

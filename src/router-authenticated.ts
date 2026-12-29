@@ -76,7 +76,6 @@ import {
   handleDeleteAttachment,
 } from './handlers/attachments';
 import { handleAuthenticatedDeviceRoute } from './router-devices';
-import { handleMailSettings } from './handlers/mail-notifications';
 import { handleDeleteSelf } from './handlers/admin';
 import { handleAdminRoute } from './router-admin';
 import { handleGetDomains, handleUpdateDomains } from './handlers/domains';
@@ -108,7 +107,6 @@ export async function handleAuthenticatedRoute(
   path: string,
   method: string
 ): Promise<Response | null> {
-  if (path === '/api/accounts/notifications') return handleMailSettings(request, env, currentUser, false);
   if ((path === '/api/accounts/delete' || path === '/api/accounts/delete-account') &&
       (method === 'POST' || method === 'DELETE')) {
     return handleDeleteSelf(request, env, userId);

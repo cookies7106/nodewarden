@@ -1,4 +1,3 @@
-import { deliverAccountMail } from './services/mail-notifications';
 import { Env } from './types';
 import { NotificationsHub } from './durable/notifications-hub';
 import { BackupTransferRunner } from './durable/backup-transfer-runner';
@@ -78,6 +77,7 @@ async function ensureDatabaseInitialized(env: Env): Promise<void> {
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    void ctx;
     const normalizedRequest = normalizeRequestUrl(request);
     const requestPath = new URL(normalizedRequest.url).pathname;
 
@@ -109,7 +109,6 @@ export default {
     }
 
     const resp = await handleRequest(normalizedRequest, env);
-    ctx.waitUntil(deliverAccountMail(env).catch(() => console.error('Account mail delivery unavailable')));
     return applyCors(normalizedRequest, resp, env);
   },
 
@@ -120,7 +119,6 @@ export default {
       console.error('Skipping scheduled backup because DB init failed:', dbInitError);
       return;
     }
-    ctx.waitUntil(deliverAccountMail(env).catch(() => console.error('Account mail delivery unavailable')));
     ctx.waitUntil(runScheduledBackupIfDue(env).catch((error) => {
       console.error('Scheduled backup failed:', error);
     }));

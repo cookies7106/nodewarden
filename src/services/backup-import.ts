@@ -276,7 +276,7 @@ async function prepareImportedConfigRows(
   userRows: SqlRow[]
 ): Promise<SqlRow[]> {
   let nextConfigRows = cloneRows(configRows || []).filter(
-    (row) => ![YUBICO_BOOTSTRAP_CLAIM_CONFIG_KEY, 'mail.credential.v1'].includes(String(row.key || '').trim())
+    (row) => String(row.key || '').trim() !== YUBICO_BOOTSTRAP_CLAIM_CONFIG_KEY
   );
   const rawBackupSettings = nextConfigRows.find((row) => String(row.key || '').trim() === BACKUP_SETTINGS_CONFIG_KEY);
   const normalizedBackupSettings = await normalizeImportedBackupSettingsValue(
@@ -774,8 +774,6 @@ export async function importBackupArchiveBytes(
       replaceExisting,
     });
     await swapShadowTablesIntoPlace(env.DB);
-    await env.DB.prepare('DELETE FROM mail_outbox').run();
-    await env.DB.prepare('DELETE FROM mail_throttle').run();
     await resetRestoreArtifacts(env.DB).catch(() => undefined);
     if (replaceExisting && previousBlobKeys.size) {
       const nextBlobKeys = await collectCurrentBlobKeys(env.DB).catch(() => null);
@@ -917,8 +915,6 @@ export async function importRemoteBackupArchiveBytes(
       replaceExisting,
     });
     await swapShadowTablesIntoPlace(env.DB);
-    await env.DB.prepare('DELETE FROM mail_outbox').run();
-    await env.DB.prepare('DELETE FROM mail_throttle').run();
     await resetRestoreArtifacts(env.DB).catch(() => undefined);
 
     if (replaceExisting && previousBlobKeys.size) {

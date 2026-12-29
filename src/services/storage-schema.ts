@@ -1,4 +1,3 @@
-import { MAIL_SCHEMA } from './mail-notifications';
 import { FIRST_USER_SQL } from './storage-user-repo';
 
 // IMPORTANT:
@@ -13,7 +12,6 @@ import { FIRST_USER_SQL } from './storage-user-repo';
 //   contract in src/services/backup-archive.ts and backup-import.ts.
 // - Keep statements idempotent; D1 may execute them again on later requests.
 const SCHEMA_STATEMENTS: readonly string[] = [
-  ...MAIL_SCHEMA,
   'CREATE TABLE IF NOT EXISTS users (' +
   'id TEXT PRIMARY KEY, email TEXT NOT NULL UNIQUE, name TEXT, master_password_hint TEXT, master_password_hash TEXT NOT NULL, ' +
   'key TEXT NOT NULL, private_key TEXT, public_key TEXT, kdf_type INTEGER NOT NULL, ' +

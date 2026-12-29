@@ -448,14 +448,6 @@ export async function handleToken(request: Request, env: Env): Promise<Response>
     let trustedTwoFactorTokenToReturn: string | undefined;
     const effectiveTotpSecret = resolveTotpSecret(user.totpSecret);
     const effectiveYubiKeyPublicIds = userYubiKeyPublicIds(user);
-    const failedTwoFactor = async () => {
-      await safeWriteAuditEvent(env, {
-        actorUserId: user.id, action: 'auth.login.failed.two_factor', category: 'auth', level: 'warn',
-        targetType: 'user', targetId: user.id,
-        metadata: { grantType, deviceIdentifier: deviceInfo.deviceIdentifier, ...auditRequestMetadata(request) },
-      });
-      return recordFailedTwoFactorAndBuildResponse(rateLimit, loginIdentifier);
-    };
     const effectiveWebAuthnCredentials = await storage.getAccountPasskeyCredentialsByUserId(user.id, 'twoFactor');
     if (effectiveTotpSecret || effectiveYubiKeyPublicIds.length > 0 || effectiveWebAuthnCredentials.length > 0) {
       const normalizedTwoFactorProvider = String(twoFactorProvider ?? '').trim();
@@ -486,48 +478,48 @@ export async function handleToken(request: Request, env: Env): Promise<Response>
         }
       } else if (normalizedTwoFactorProvider === String(TWO_FACTOR_PROVIDER_AUTHENTICATOR)) {
         if (!effectiveTotpSecret) {
-          return failedTwoFactor();
+          return recordFailedTwoFactorAndBuildResponse(rateLimit, loginIdentifier);
         }
         const matchedCounter = await findMatchingTotpCounter(effectiveTotpSecret, normalizedTwoFactorToken);
         if (matchedCounter == null) {
-          return failedTwoFactor();
+          return recordFailedTwoFactorAndBuildResponse(rateLimit, loginIdentifier);
         }
         const consumed = await storage.consumeTotpLoginCounter(user.id, matchedCounter);
         if (!consumed) {
-          return failedTwoFactor();
+          return recordFailedTwoFactorAndBuildResponse(rateLimit, loginIdentifier);
         }
       } else if (normalizedTwoFactorProvider === String(TWO_FACTOR_PROVIDER_YUBIKEY)) {
         const publicId = yubiKeyPublicIdFromOtp(normalizedTwoFactorToken);
         if (!publicId || !effectiveYubiKeyPublicIds.includes(publicId)) {
-          return failedTwoFactor();
+          return recordFailedTwoFactorAndBuildResponse(rateLimit, loginIdentifier);
         }
         let credentials = await getYubicoCredentials(env.DB);
         let initializedWithCurrentOtp = false;
         if (!credentials) {
           const initialized = await initializeYubicoCredentialsOnce(env.DB, user.email, normalizedTwoFactorToken);
           if (!initialized) {
-            return failedTwoFactor();
+            return recordFailedTwoFactorAndBuildResponse(rateLimit, loginIdentifier);
           }
           credentials = initialized.credentials;
           initializedWithCurrentOtp = initialized.created;
         }
         if (!initializedWithCurrentOtp && !await verifyYubicoOtp(env, normalizedTwoFactorToken, credentials)) {
-          return failedTwoFactor();
+          return recordFailedTwoFactorAndBuildResponse(rateLimit, loginIdentifier);
         }
       } else if (normalizedTwoFactorProvider === String(TWO_FACTOR_PROVIDER_WEBAUTHN)) {
         if (!effectiveWebAuthnCredentials.length) {
-          return failedTwoFactor();
+          return recordFailedTwoFactorAndBuildResponse(rateLimit, loginIdentifier);
         }
         let deviceResponse: unknown;
         try {
           deviceResponse = JSON.parse(normalizedTwoFactorToken);
         } catch {
-          return failedTwoFactor();
+          return recordFailedTwoFactorAndBuildResponse(rateLimit, loginIdentifier);
         }
         try {
           await assertTwoFactorPasskeyCredential(request, env, storage, user, deviceResponse);
         } catch {
-          return failedTwoFactor();
+          return recordFailedTwoFactorAndBuildResponse(rateLimit, loginIdentifier);
         }
       } else if (
         normalizedTwoFactorProvider === TWO_FACTOR_PROVIDER_RECOVERY_CODE_RESPONSE ||
@@ -535,7 +527,7 @@ export async function handleToken(request: Request, env: Env): Promise<Response>
         normalizedTwoFactorProvider === String(TWO_FACTOR_PROVIDER_RECOVERY_CODE_ANDROID_REQUEST)
       ) {
         if (!recoveryCodeEquals(normalizedTwoFactorToken, user.totpRecoveryCode)) {
-          return failedTwoFactor();
+          return recordFailedTwoFactorAndBuildResponse(rateLimit, loginIdentifier);
         }
         user.totpSecret = null;
         user.yubikeyKey1 = null;
@@ -554,14 +546,10 @@ export async function handleToken(request: Request, env: Env): Promise<Response>
         await storage.deleteRefreshTokensByUserId(user.id);
         await storage.deleteTrustedTwoFactorTokensByUserId(user.id);
         AuthService.invalidateUserCache(user.id);
-        await safeWriteAuditEvent(env, {
-          actorUserId: user.id, action: 'account.totp.recover', category: 'security', level: 'security',
-          targetType: 'user', targetId: user.id, metadata: auditRequestMetadata(request),
-        });
         rememberRequested = false;
       } else {
         // Unsupported provider for this server profile behaves as an invalid 2FA attempt.
-        return failedTwoFactor();
+        return recordFailedTwoFactorAndBuildResponse(rateLimit, loginIdentifier);
       }
 
       // Upstream behavior: do not issue a new remember token when auth itself used remember provider.
@@ -1117,12 +1105,7 @@ export async function handleRevocation(request: Request, env: Env): Promise<Resp
       : ''
   );
   if (token) {
-    const userId = await storage.getRefreshTokenUserId(token);
     await storage.deleteRefreshToken(token);
-    if (userId) await safeWriteAuditEvent(env, {
-      actorUserId: userId, action: 'auth.logout', category: 'auth', level: 'info',
-      targetType: 'user', targetId: userId, metadata: auditRequestMetadata(request),
-    });
   }
 
   const baseResponse = new Response(null, {

@@ -332,8 +332,3 @@ WHEN (CASE WHEN NEW.type=1 THEN CAST(json_extract(NEW.data, '$.size') AS INTEGER
 BEGIN
   SELECT RAISE(ABORT, 'File storage quota exceeded');
 END;
-
--- Notification delivery state is transient and deliberately excluded from backups.
-CREATE TABLE IF NOT EXISTS mail_outbox (id TEXT PRIMARY KEY, user_id TEXT, recipient TEXT NOT NULL, subject TEXT NOT NULL, body TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'pending', attempts INTEGER NOT NULL DEFAULT 0, next_attempt INTEGER NOT NULL, created_at INTEGER NOT NULL, last_error TEXT);
-CREATE INDEX IF NOT EXISTS idx_mail_outbox_due ON mail_outbox(state, next_attempt);
-CREATE TABLE IF NOT EXISTS mail_throttle (id TEXT PRIMARY KEY, sent_at INTEGER NOT NULL);
