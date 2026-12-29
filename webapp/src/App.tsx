@@ -2089,6 +2089,7 @@ export default function App() {
     onBulkDeleteSends: vaultSendActions.bulkDeleteSends,
     uploadingSendFileName: vaultSendActions.uploadingSendFileName,
     sendUploadPercent: vaultSendActions.sendUploadPercent,
+    onChangeEmail: accountSecurityActions.changeEmail,
     onChangePassword: accountSecurityActions.changePassword,
     onSavePasswordHint: accountSecurityActions.savePasswordHint,
     onEnableTotp: async (secret: string, token: string, masterPassword: string) => {
@@ -2141,6 +2142,20 @@ export default function App() {
     onCreateInvite: adminActions.createInvite,
     onDeleteInvalidInvites: adminActions.deleteInvalidInvites,
     onDeleteAllInvites: adminActions.deleteAllInvites,
+    onQuota: async (id: string, limitBytes: number | null) => {
+      try {
+        const response = await authedFetch('/api/admin/users/' + encodeURIComponent(id) + '/quota', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ limitBytes }),
+        });
+        if (!response.ok) throw new Error();
+        await usersQuery.refetch();
+        pushToast('success', t('quota_saved'));
+      } catch {
+        pushToast('error', t('quota_failed'));
+      }
+    },
     onToggleUserStatus: adminActions.toggleUserStatus,
     onDeleteUser: adminActions.deleteUser,
     onDeleteInvite: adminActions.deleteInvite,

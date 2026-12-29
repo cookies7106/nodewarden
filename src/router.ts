@@ -213,6 +213,9 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
     return errorResponse('Not found', 404);
   } catch (error) {
     console.error('Request error:', error);
+    if (String(error).includes('File storage quota exceeded')) {
+      return errorResponse('File storage quota exceeded', 413);
+    }
     return errorResponse('Internal server error', 500);
   }
 }

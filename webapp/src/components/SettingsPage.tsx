@@ -16,6 +16,7 @@ interface SettingsPageProps {
   sessionTimeoutAction: 'lock' | 'logout';
   onThemePreferenceChange: (preference: ThemePreference) => void;
   onVerifyMasterPassword: (email: string, password: string) => Promise<void>;
+  onChangeEmail: (email: string, password: string) => Promise<void>;
   onChangePassword: (currentPassword: string, nextPassword: string, nextPassword2: string) => Promise<void>;
   onSavePasswordHint: (masterPasswordHint: string) => Promise<void>;
   onEnableTotp: (secret: string, token: string, masterPassword: string) => Promise<void>;
@@ -118,6 +119,8 @@ function formatDateTime(value: string | null | undefined): string {
 }
 
 export default function SettingsPage(props: SettingsPageProps) {
+  const [newEmail, setNewEmail] = useState('');
+  const [emailPassword, setEmailPassword] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [newPassword2, setNewPassword2] = useState('');
@@ -628,6 +631,27 @@ export default function SettingsPage(props: SettingsPageProps) {
 
           {activeSection === 'masterPassword' && (
             <div className="settings-section-stack">
+              <section className="settings-submodule">
+                <h3>{t('email_change')}</h3>
+                <p>{props.profile.email}</p>
+                <form className="settings-vertical-fields" onSubmit={event => {
+                  event.preventDefault();
+                  void props.onChangeEmail(newEmail.trim().toLowerCase(), emailPassword);
+                  setEmailPassword('');
+                }}>
+                  <label className="field">{t('email_new')}
+                    <input className="input" type="email" required maxLength={254} value={newEmail}
+                      onInput={e => setNewEmail(e.currentTarget.value)} />
+                  </label>
+                  <label className="field">{t('txt_current_password')}
+                    <input className="input" type="password" required autoComplete="current-password" value={emailPassword}
+                      onInput={e => setEmailPassword(e.currentTarget.value)} />
+                  </label>
+                  <button className="btn btn-danger" disabled={newEmail.trim().toLowerCase() === props.profile.email}>
+                    {t('email_change')}
+                  </button>
+                </form>
+              </section>
               <section className="settings-submodule">
                 <h3>{t('txt_change_master_password')}</h3>
                 <label className="field">

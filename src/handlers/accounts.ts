@@ -651,6 +651,7 @@ export async function handleChangePassword(request: Request, env: Env, userId: s
 
   let body: {
     masterPasswordHash?: string;
+    newEmail?: string;
     currentPasswordHash?: string;
     newMasterPasswordHash?: string;
     masterPasswordHint?: string | null;
@@ -677,6 +678,12 @@ export async function handleChangePassword(request: Request, env: Env, userId: s
   if (!currentHash) return errorResponse('Current password hash is required', 400);
   const valid = await auth.verifyPassword(currentHash, user.masterPasswordHash, user.email);
   if (!valid) return errorResponse('Invalid password', 400);
+
+  const nextEmail = typeof body.newEmail === 'string' ? body.newEmail.trim().toLowerCase() : '';
+  if (body.newEmail !== undefined && (
+    !isRecord(body.authenticationData) || nextEmail.length > 254 ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nextEmail) || nextEmail === user.email
+  )) return errorResponse('Invalid new email address', 400);
 
   const hasAuthenticationData = isRecord(body.authenticationData);
   const hasUnlockData = isRecord(body.unlockData);
@@ -712,7 +719,7 @@ export async function handleChangePassword(request: Request, env: Env, userId: s
     const unlockParallelism = readNestedNumber(body, ['unlockData', 'kdf', 'parallelism']);
     const authSalt = readNestedString(body, ['authenticationData', 'salt']);
     const unlockSalt = readNestedString(body, ['unlockData', 'salt']);
-    const expectedSalt = user.email.trim().toLowerCase();
+    const expectedSalt = nextEmail || user.email.trim().toLowerCase();
 
     if (authKdf === undefined || authIterations === undefined || unlockKdf === undefined || unlockIterations === undefined) {
       return errorResponse('authenticationData and unlockData must include KDF settings', 400);
@@ -775,12 +782,20 @@ export async function handleChangePassword(request: Request, env: Env, userId: s
   }
   user.securityStamp = generateUUID();
   user.updatedAt = new Date().toISOString();
-  await storage.saveUser(user);
+  if (nextEmail) user.email = nextEmail;
+  try {
+    await storage.saveUser(user);
+  } catch (error) {
+    if (nextEmail && /unique constraint failed: users.email/i.test(String(error))) {
+      return errorResponse('Email already registered', 409);
+    }
+    throw error;
+  }
   await storage.deleteRefreshTokensByUserId(user.id);
   AuthService.invalidateUserCache(user.id);
   await writeAuditEvent(storage, {
     actorUserId: user.id,
-    action: 'user.password.change',
+    action: nextEmail ? 'user.email.change' : 'user.password.change',
     targetType: 'user',
     targetId: user.id,
     category: 'security',

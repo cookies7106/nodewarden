@@ -437,3 +437,53 @@ test('automatic item-key repair preserves linked metadata and the intentional re
   assert.equal(await decryptStr(saved.fields![0].name!, itemEnc, itemMac), 'Linked username');
   assert.equal('lastKnownRevisionDate' in saved, false);
 });
+
+test('file quota combines attachments and Send, isolates users and releases deleted bytes', async ctx => {
+  const { readFileSync } = await import('node:fs');
+  const db = new DatabaseSync(':memory:');
+  ctx.after(() => db.close());
+  db.exec(readFileSync(new URL('../migrations/0001_init.sql', import.meta.url), 'utf8'));
+  db.exec(`
+    INSERT INTO users(id,email,master_password_hash,key,kdf_type,kdf_iterations,security_stamp,created_at,updated_at)
+      VALUES ('a','a@example.org','','',0,1,'','',''), ('b','b@example.org','','',0,1,'','','');
+    INSERT INTO config VALUES ('fileQuota.a','10');
+    INSERT INTO ciphers(id,user_id,type,data,created_at,updated_at) VALUES ('c','a',1,'{}','','');
+    INSERT INTO attachments(id,cipher_id,file_name,size,size_name) VALUES ('x','c','',4,'');
+    INSERT INTO sends(id,user_id,type,name,data,key,created_at,updated_at,deletion_date)
+      VALUES ('s','a',1,'','{"size":6}','','','',''), ('t','b',1,'','{"size":20}','','','','');
+  `);
+  const used = () => db.prepare("SELECT used_bytes FROM file_usage WHERE user_id='a'").get()?.used_bytes;
+  assert.equal(used(), 10);
+  assert.throws(() => db.exec('UPDATE attachments SET size=5'), /quota exceeded/);
+  assert.throws(() => db.exec("UPDATE sends SET data='{\"size\":7}' WHERE id='s'"), /quota exceeded/);
+  db.exec('DELETE FROM attachments');
+  assert.equal(used(), 6);
+  db.exec("UPDATE config SET value='0' WHERE key='fileQuota.a'");
+  assert.throws(() => db.exec("INSERT INTO attachments(id,cipher_id,file_name,size,size_name) VALUES ('y','c','',1,'')"), /quota exceeded/);
+  db.exec('DELETE FROM sends');
+  assert.equal(used(), 0);
+});
+
+test('changing email preserves the vault key and derives login credentials with the new email', async ctx => {
+  const { changeMasterPassword, deriveLoginHashLocally } = await import('../webapp/src/lib/api/auth');
+  const { hkdfExpand, decryptBw } = await import('../webapp/src/lib/crypto');
+  const password = 'test-only password';
+  const email = 'old@example.org';
+  const newEmail = 'new@example.org';
+  const old = await deriveLoginHashLocally(email, password, 1000);
+  const next = await deriveLoginHashLocally(newEmail, password, 1000);
+  const key = new Uint8Array([...enc, ...mac]);
+  const profileKey = await encryptBw(key, await hkdfExpand(old.masterKey, 'enc', 32), await hkdfExpand(old.masterKey, 'mac', 32));
+  ctx.mock.method(globalThis, 'fetch', async () => Response.json({ kdfIterations: 1000 }));
+  await changeMasterPassword(async (_, init) => {
+    const body = JSON.parse(String(init?.body));
+    assert.equal(body.masterPasswordHash, old.hash);
+    assert.equal(body.newEmail, newEmail);
+    assert.equal(body.authenticationData.masterPasswordAuthenticationHash, next.hash);
+    assert.equal(body.unlockData.salt, newEmail);
+    const decrypted = await decryptBw(body.unlockData.masterKeyWrappedUserKey,
+      await hkdfExpand(next.masterKey, 'enc', 32), await hkdfExpand(next.masterKey, 'mac', 32));
+    assert.deepEqual(decrypted, key);
+    return new Response();
+  }, { email, newEmail, currentPassword: password, newPassword: password, currentIterations: 1000, profileKey });
+});

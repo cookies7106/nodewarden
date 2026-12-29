@@ -97,11 +97,16 @@ export async function handleAdminListUsers(
 
   const storage = new StorageService(env.DB);
   const users = await storage.getAllUsers();
+  const usage = await env.DB.prepare('SELECT * FROM file_usage')
+    .all<{ user_id: string; used_bytes: number; limit_bytes: number | null }>();
+  const byUser = new Map(usage.results.map(row => [row.user_id, row]));
   const data = await Promise.all(users.map(async user => {
     const hasTwoFactorPasskey = await storage.countAccountPasskeyCredentialsByUserId(user.id, 'twoFactor') > 0;
     return {
       id: user.id,
       email: user.email,
+      usedBytes: byUser.get(user.id)?.used_bytes ?? 0,
+      limitBytes: byUser.get(user.id)?.limit_bytes ?? null,
       name: user.name,
       role: user.role,
       status: user.status,
@@ -116,6 +121,21 @@ export async function handleAdminListUsers(
     object: 'list',
     continuationToken: null,
   });
+}
+
+export async function handleAdminQuota(request: Request, env: Env, actor: User, id: string): Promise<Response> {
+  if (!isAdmin(actor)) return errorResponse('Forbidden', 403);
+  const body = await request.json<{ limitBytes?: number | null }>().catch(() => null);
+  const limit = body?.limitBytes;
+  if (limit !== null && (typeof limit !== 'number' || !Number.isSafeInteger(limit) || limit < 0)) {
+    return errorResponse('Invalid quota', 400);
+  }
+  const storage = new StorageService(env.DB);
+  if (!await storage.getUserById(id)) return errorResponse('User not found', 404);
+  const key = 'fileQuota.' + id;
+  if (limit === null) await env.DB.prepare('DELETE FROM config WHERE key=?').bind(key).run();
+  else await storage.setConfigValue(key, String(limit));
+  return jsonResponse({ limitBytes: limit });
 }
 
 // GET /api/admin/logs

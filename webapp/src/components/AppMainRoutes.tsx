@@ -112,6 +112,7 @@ export interface AppMainRoutesProps {
   onBulkDeleteSends: (ids: string[]) => Promise<void>;
   uploadingSendFileName: string;
   sendUploadPercent: number | null;
+  onChangeEmail: (email: string, password: string) => Promise<void>;
   onChangePassword: (currentPassword: string, nextPassword: string, nextPassword2: string) => Promise<void>;
   onSavePasswordHint: (masterPasswordHint: string) => Promise<void>;
   onEnableTotp: (secret: string, token: string, masterPassword: string) => Promise<void>;
@@ -155,6 +156,7 @@ export interface AppMainRoutesProps {
   onRefreshAdmin: () => void;
   onDeleteInvalidInvites: () => Promise<void>;
   onDeleteAllInvites: () => Promise<void>;
+  onQuota: (id: string, limit: number | null) => Promise<void>;
   onToggleUserStatus: (userId: string, status: 'active' | 'banned') => Promise<void>;
   onDeleteUser: (userId: string) => Promise<void>;
   onDeleteInvite: (code: string) => Promise<void>;
@@ -309,6 +311,7 @@ export default function AppMainRoutes(props: AppMainRoutesProps) {
                 sessionTimeoutAction={props.sessionTimeoutAction}
                 onThemePreferenceChange={props.onThemePreferenceChange}
                 onVerifyMasterPassword={props.onVerifyMasterPassword}
+                onChangeEmail={props.onChangeEmail}
                 onChangePassword={props.onChangePassword}
                 onSavePasswordHint={props.onSavePasswordHint}
                 onEnableTotp={props.onEnableTotp}
@@ -481,6 +484,7 @@ export default function AppMainRoutes(props: AppMainRoutesProps) {
               onCreateInvite={props.onCreateInvite}
               onDeleteInvalidInvites={props.onDeleteInvalidInvites}
               onDeleteAllInvites={props.onDeleteAllInvites}
+              onQuota={props.onQuota}
               onToggleUserStatus={props.onToggleUserStatus}
               onDeleteUser={props.onDeleteUser}
               onDeleteInvite={props.onDeleteInvite}

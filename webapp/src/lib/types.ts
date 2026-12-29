@@ -538,6 +538,8 @@ export interface ToastMessage {
 }
 
 export interface AdminUser {
+  usedBytes?: number;
+  limitBytes?: number | null;
   id: string;
   email: string;
   name?: string;

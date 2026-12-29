@@ -5,6 +5,7 @@ import {
   handleAdminListInvites,
   handleAdminDeleteAllInvites,
   handleAdminDeleteInvite,
+  handleAdminQuota,
   handleAdminSetUserStatus,
   handleAdminDeleteUser,
   handleAdminListAuditLogs,
@@ -23,7 +24,7 @@ function isKnownAdminPath(path: string): boolean {
     path === '/api/admin/invites' ||
     path.startsWith('/api/admin/backup') ||
     /^\/api\/admin\/invites\/[^/]+$/i.test(path) ||
-    /^\/api\/admin\/users\/[a-f0-9-]+(?:\/status)?$/i.test(path)
+    /^\/api\/admin\/users\/[a-f0-9-]+(?:\/(?:status|quota))?$/i.test(path)
   );
 }
 
@@ -78,6 +79,9 @@ export async function handleAdminRoute(
     const inviteCode = decodeURIComponent(adminInviteMatch[1]);
     return handleAdminDeleteInvite(request, env, actorUser, inviteCode);
   }
+
+  const quota = path.match(/^\/api\/admin\/users\/([a-f0-9-]+)\/quota$/i);
+  if (quota && method === 'PUT') return handleAdminQuota(request, env, actorUser, quota[1]);
 
   const adminUserStatusMatch = path.match(/^\/api\/admin\/users\/([a-f0-9-]+)\/status$/i);
   if (adminUserStatusMatch && (method === 'PUT' || method === 'POST')) {

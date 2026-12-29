@@ -171,6 +171,38 @@ const SCHEMA_STATEMENTS: readonly string[] = [
 
   'CREATE TABLE IF NOT EXISTS used_attachment_download_tokens (' +
   'jti TEXT PRIMARY KEY, expires_at INTEGER NOT NULL)',
+  `CREATE VIEW IF NOT EXISTS file_usage AS
+SELECT u.id AS user_id,
+  COALESCE((SELECT SUM(MAX(0, CAST(a.size AS INTEGER))) FROM ciphers c
+    JOIN attachments a ON a.cipher_id=c.id WHERE c.user_id=u.id), 0) +
+  COALESCE((SELECT SUM(MAX(0, CAST(json_extract(s.data, '$.size') AS INTEGER)))
+    FROM sends s WHERE s.user_id=u.id AND s.type=1 AND json_valid(s.data)), 0) AS used_bytes,
+  CAST(q.value AS INTEGER) AS limit_bytes
+FROM users u LEFT JOIN config q ON q.key='fileQuota.' || u.id`,
+  `CREATE TRIGGER IF NOT EXISTS quota_attachments_insert AFTER INSERT ON attachments
+WHEN (CAST(NEW.size AS INTEGER)) > (0)
+  AND EXISTS (SELECT 1 FROM file_usage WHERE user_id=(SELECT user_id FROM ciphers WHERE id=NEW.cipher_id) AND used_bytes > limit_bytes)
+BEGIN
+  SELECT RAISE(ABORT, 'File storage quota exceeded');
+END`,
+  `CREATE TRIGGER IF NOT EXISTS quota_attachments_update AFTER UPDATE ON attachments
+WHEN (CAST(NEW.size AS INTEGER)) > (CAST(OLD.size AS INTEGER))
+  AND EXISTS (SELECT 1 FROM file_usage WHERE user_id=(SELECT user_id FROM ciphers WHERE id=NEW.cipher_id) AND used_bytes > limit_bytes)
+BEGIN
+  SELECT RAISE(ABORT, 'File storage quota exceeded');
+END`,
+  `CREATE TRIGGER IF NOT EXISTS quota_sends_insert AFTER INSERT ON sends
+WHEN (CASE WHEN NEW.type=1 THEN CAST(json_extract(NEW.data, '$.size') AS INTEGER) ELSE 0 END) > (0)
+  AND EXISTS (SELECT 1 FROM file_usage WHERE user_id=NEW.user_id AND used_bytes > limit_bytes)
+BEGIN
+  SELECT RAISE(ABORT, 'File storage quota exceeded');
+END`,
+  `CREATE TRIGGER IF NOT EXISTS quota_sends_update AFTER UPDATE ON sends
+WHEN (CASE WHEN NEW.type=1 THEN CAST(json_extract(NEW.data, '$.size') AS INTEGER) ELSE 0 END) > (CASE WHEN OLD.type=1 THEN CAST(json_extract(OLD.data, '$.size') AS INTEGER) ELSE 0 END)
+  AND EXISTS (SELECT 1 FROM file_usage WHERE user_id=NEW.user_id AND used_bytes > limit_bytes)
+BEGIN
+  SELECT RAISE(ABORT, 'File storage quota exceeded');
+END`,
 ];
 
 async function executeSchemaStatement(db: D1Database, statement: string): Promise<void> {

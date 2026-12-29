@@ -186,7 +186,8 @@ export async function handleCreateAttachment(
     return errorResponse('fileName and key are required', 400);
   }
 
-  const fileSize = body.fileSize || 0;
+  const fileSize = Number(body.fileSize ?? 0);
+  if (!Number.isSafeInteger(fileSize) || fileSize < 0) return errorResponse('Invalid file size', 400);
   const attachmentId = generateUUID();
 
   // Create attachment metadata

@@ -102,6 +102,27 @@ export default function useAccountSecurityActions(options: UseAccountSecurityAct
       }
 
       return ({
+      async changeEmail(newEmail: string, currentPassword: string) {
+        if (!profile || !currentPassword || !newEmail) return;
+        onSetConfirm({
+          title: t('email_change'),
+          message: t('email_confirm', { email: newEmail }),
+          danger: true,
+          onConfirm: async () => {
+            onSetConfirm(null);
+            try {
+              await changeMasterPassword(authedFetch, {
+                email: profile.email, newEmail, currentPassword, newPassword: currentPassword,
+                currentIterations: defaultKdfIterations, profileKey: profile.key,
+              });
+              onLogoutNow();
+            } catch (error) {
+              onNotify('error', error instanceof Error ? error.message : t('email_failed'));
+            }
+          },
+        });
+      },
+
       async changePassword(currentPassword: string, nextPassword: string, nextPassword2: string) {
         if (!profile) return;
         if (!currentPassword || !nextPassword) {

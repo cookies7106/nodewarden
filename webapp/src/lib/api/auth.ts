@@ -620,6 +620,7 @@ export async function changeMasterPassword(
     email: string;
     currentPassword: string;
     newPassword: string;
+    newEmail?: string;
     currentIterations: number;
     profileKey: string;
   }
@@ -631,7 +632,8 @@ export async function changeMasterPassword(
   if (userSym.length !== 64) {
     throw new Error('Invalid profile key');
   }
-  const nextMasterKey = await pbkdf2(args.newPassword, args.email, current.kdfIterations, 32);
+  const salt = (args.newEmail ?? args.email).trim().toLowerCase();
+  const nextMasterKey = await pbkdf2(args.newPassword, salt, current.kdfIterations, 32);
   const nextHash = await pbkdf2(nextMasterKey, args.newPassword, 1, 32);
   const nextEnc = await hkdfExpand(nextMasterKey, 'enc', 32);
   const nextMac = await hkdfExpand(nextMasterKey, 'mac', 32);
@@ -642,6 +644,7 @@ export async function changeMasterPassword(
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
+      newEmail: args.newEmail,
       masterPasswordHash: current.hash,
       authenticationData: {
         kdf: {
@@ -651,7 +654,7 @@ export async function changeMasterPassword(
           parallelism: null,
         },
         masterPasswordAuthenticationHash: newMasterPasswordHash,
-        salt: args.email.trim().toLowerCase(),
+        salt,
       },
       unlockData: {
         kdf: {
@@ -661,10 +664,11 @@ export async function changeMasterPassword(
           parallelism: null,
         },
         masterKeyWrappedUserKey: newKey,
-        salt: args.email.trim().toLowerCase(),
+        salt,
       },
     }),
   });
+  if (args.newEmail && !resp.ok) throw new Error(t(resp.status === 409 ? 'email_taken' : 'email_failed'));
   if (!resp.ok) throw new Error('Change master password failed');
 }
 

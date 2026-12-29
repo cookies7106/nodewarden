@@ -15,6 +15,7 @@ interface AdminPageProps {
   onCreateInvite: (hours: number) => Promise<void>;
   onDeleteInvalidInvites: () => Promise<void>;
   onDeleteAllInvites: () => Promise<void>;
+  onQuota: (id: string, limit: number | null) => Promise<void>;
   onToggleUserStatus: (userId: string, currentStatus: 'active' | 'banned') => Promise<void>;
   onDeleteUser: (userId: string) => Promise<void>;
   onDeleteInvite: (code: string) => Promise<void>;
@@ -83,7 +84,22 @@ export default function AdminPage(props: AdminPageProps) {
               const toggleableStatus = normalizeToggleableStatus(user.status);
               return (
                 <tr key={user.id}>
-                <td data-label={t('txt_email')}>{user.email}</td>
+                <td data-label={t('txt_email')}>
+                  {user.email}
+                  <div className="field-help">{t('quota_files')} · {(user.usedBytes ?? 0).toLocaleString()} B</div>
+                  <form key={user.limitBytes ?? 'none'} onSubmit={event => {
+                    event.preventDefault();
+                    const value = new FormData(event.currentTarget).get('limit');
+                    void props.onQuota(user.id, value === '' ? null : Math.round(Number(value) * 1048576));
+                  }}>
+                    <label>{t('quota_limit')} (MiB)
+                      <input className="input" style={{ width: '9rem' }} name="limit" type="number" min="0"
+                        max="8589934591" step="any" placeholder={t('quota_none')}
+                        defaultValue={user.limitBytes == null ? '' : String(user.limitBytes / 1048576)} />
+                    </label>
+                    <button className="btn btn-sm">{t('txt_save')}</button>
+                  </form>
+                </td>
                 <td data-label={t('txt_name')}>{user.name || t('txt_dash')}</td>
                 <td data-label={t('txt_role')}>{roleText(user.role)}</td>
                 <td data-label={t('txt_status')}>{statusText(user.status)}</td>
