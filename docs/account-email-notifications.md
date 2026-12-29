@@ -13,7 +13,7 @@ NodeWarden sends English security notifications through the Cloud Mail service A
 
 Sign in as the super administrator and open System Settings. The default endpoint is `https://mail.nekocookies.com/api/integration/notifications/send`. Enter the service key, select the default event categories, enable notifications and confirm with the master password. The service starts disabled until configured.
 
-Each user can open Account Settings, under Appearance, to set a separate notification email and select Enabled, Disabled or Use system default for each category. Leaving the address blank uses the login email. Changes require the master password. A destination change notifies the previous destination, and the new destination when configured and enabled. Login email changes also notify the previous login email.
+Each user can open Account Settings, under Email notifications, to set a separate notification email and select Enabled, Disabled or Use system default for each category. Leaving the address blank uses the login email. Changes require the master password. A destination change notifies the previous destination, and the new destination when configured and enabled. Login email changes also notify the previous login email.
 
 Categories cover successful sign-ins, failed sign-ins, registration and profile/password/email changes, two-step login and recovery, passkeys and API keys, devices and sessions, and administrator changes to roles/status/storage limits. Refreshing an access token does not generate mail. Failed logins are grouped into at most one notification per account every 15 minutes. Unknown accounts are never sent mail.
 

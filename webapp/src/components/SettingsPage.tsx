@@ -48,7 +48,7 @@ interface SettingsPageProps {
 }
 
 type ThemePreference = 'system' | 'light' | 'dark';
-type SettingsSection = 'appearance' | 'session' | 'masterPassword' | 'twoStep' | 'keys';
+type SettingsSection = 'notifications' | 'appearance' | 'session' | 'masterPassword' | 'twoStep' | 'keys';
 
 type MasterPasswordPromptAction =
   | 'enableTotp'
@@ -538,6 +538,7 @@ export default function SettingsPage(props: SettingsPageProps) {
 
   const settingsSections: Array<{ id: SettingsSection; label: string }> = [
     { id: 'appearance', label: t('txt_settings_appearance') },
+    { id: 'notifications', label: getLocale().startsWith('zh') ? '邮件通知' : 'Email notifications' },
     { id: 'session', label: t('txt_session_timeout') },
     { id: 'masterPassword', label: t('txt_master_password') },
     { id: 'twoStep', label: t('txt_two_step_login') },
@@ -599,7 +600,7 @@ export default function SettingsPage(props: SettingsPageProps) {
             </div>
           )}
 
-          {activeSection === 'appearance' && <MailNotificationSettings fetch={props.mailFetch} profile={props.profile} />}
+          {activeSection === 'notifications' && <MailNotificationSettings fetch={props.mailFetch} profile={props.profile} />}
 
           {activeSection === 'session' && (
             <div className="settings-section-stack">
